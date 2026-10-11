@@ -1,0 +1,40 @@
+package com.adpulse.reporting.service;
+
+import com.adpulse.auth.security.AuthenticatedUser;
+import com.adpulse.campaign.service.CampaignService;
+import com.adpulse.reporting.domain.CreativeMetric;
+import com.adpulse.reporting.domain.DailyMetric;
+import com.adpulse.reporting.domain.OverviewMetric;
+import com.adpulse.reporting.repo.ReportingRepository;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
+import java.util.List;
+
+@Service
+public class ReportingService {
+
+    private final ReportingRepository reportingRepository;
+    private final CampaignService campaignService;
+
+    public ReportingService(ReportingRepository reportingRepository, CampaignService campaignService) {
+        this.reportingRepository = reportingRepository;
+        this.campaignService = campaignService;
+    }
+
+    public List<DailyMetric> dailySeries(AuthenticatedUser principal, Long campaignId, LocalDate from, LocalDate to) {
+        // Throws NotFoundException if campaignId doesn't exist or isn't owned by this principal.
+        campaignService.get(principal, campaignId);
+        return reportingRepository.dailySeries(campaignId, from, to);
+    }
+
+    public List<CreativeMetric> byCreative(AuthenticatedUser principal, Long campaignId) {
+        campaignService.get(principal, campaignId);
+        return reportingRepository.byCreative(campaignId);
+    }
+
+    public OverviewMetric overview(AuthenticatedUser principal) {
+        Long advertiserScope = principal.isAdmin() ? null : principal.advertiserId();
+        return reportingRepository.overview(advertiserScope);
+    }
+}

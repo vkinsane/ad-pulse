@@ -1,0 +1,121 @@
+// Hand-typed to match the backend's actual response/request records exactly
+// (confirmed against the real Java source, not guessed from docs).
+
+export type CampaignStatus = 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'EXHAUSTED' | 'ENDED'
+export type CreativeStatus = 'ACTIVE' | 'PAUSED'
+
+export interface Targeting {
+  cities?: string[]
+  devices?: string[]
+  hours?: number[]
+}
+
+export interface AuthResponse {
+  accessToken: string
+  refreshToken: string
+  tokenType: string
+  expiresInSeconds: number
+}
+
+export interface AdvertiserResponse {
+  id: number
+  name: string
+  status: 'ACTIVE' | 'SUSPENDED'
+  createdAt: string
+}
+
+export interface CampaignResponse {
+  id: number
+  advertiserId: number
+  name: string
+  status: CampaignStatus
+  bidMicros: number
+  dailyBudgetMicros: number
+  totalBudgetMicros: number
+  startAt: string
+  endAt: string
+  targeting: Targeting
+  version: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CampaignRequest {
+  name: string
+  bidMicros: number
+  dailyBudgetMicros: number
+  totalBudgetMicros: number
+  startAt: string
+  endAt: string
+  targeting?: Targeting
+}
+
+export interface CreativeResponse {
+  id: number
+  campaignId: number
+  headline: string
+  imageUrl: string
+  clickUrl: string
+  width: number
+  height: number
+  status: CreativeStatus
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreativeRequest {
+  headline: string
+  imageUrl: string
+  clickUrl: string
+  width: number
+  height: number
+}
+
+export interface Page<T> {
+  content: T[]
+  totalElements: number
+  totalPages: number
+  number: number
+  size: number
+  first: boolean
+  last: boolean
+  empty: boolean
+  numberOfElements: number
+}
+
+export interface OverviewMetric {
+  campaignsWithActivity: number
+  impressions: number
+  clicks: number
+  spendMicros: number
+  ctrPercent: number
+}
+
+export type LiveMetric = OverviewMetric
+
+export interface DailyMetric {
+  day: string
+  impressions: number
+  clicks: number
+  spendMicros: number
+  cumulativeSpendMicros: number
+  ctrPercent: number
+}
+
+export interface CreativeMetric {
+  creativeId: number
+  headline: string
+  impressions: number
+  clicks: number
+  spendMicros: number
+  ctrPercent: number
+}
+
+export interface ProblemDetail {
+  type?: string
+  title?: string
+  status?: number
+  detail?: string
+  instance?: string
+  fieldErrors?: Record<string, string>
+}

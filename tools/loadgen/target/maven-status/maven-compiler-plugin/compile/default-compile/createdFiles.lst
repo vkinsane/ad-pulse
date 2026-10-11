@@ -1,0 +1,8 @@
+com/adpulse/loadgen/LoadTestReport.class
+com/adpulse/loadgen/JsonFields.class
+com/adpulse/loadgen/AdSimulator.class
+com/adpulse/loadgen/PacingLoadTest.class
+com/adpulse/loadgen/HttpSetup.class
+com/adpulse/loadgen/ClickResult.class
+com/adpulse/loadgen/LoadTestReport$AuditResult.class
+com/adpulse/loadgen/HttpSetup$CampaignContext.class

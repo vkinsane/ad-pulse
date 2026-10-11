@@ -1,0 +1,32 @@
+package com.adpulse.serving.web;
+
+import com.adpulse.serving.service.ServingService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+public class ServeController {
+
+    private final ServingService servingService;
+
+    public ServeController(ServingService servingService) {
+        this.servingService = servingService;
+    }
+
+    /**
+     * Public, unauthenticated, and on the hot path -- this is what a
+     * publisher page's ad slot calls directly from the browser.
+     */
+    @GetMapping("/serve")
+    public ResponseEntity<ServeResponse> serve(
+            @RequestParam("slot") Long slotId,
+            @RequestParam(required = false) String city,
+            @RequestParam(required = false) String device
+    ) {
+        return servingService.serve(slotId, city, device)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+}
