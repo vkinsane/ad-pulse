@@ -1,7 +1,9 @@
 package com.adpulse.campaign.web;
 
 import com.adpulse.auth.security.AuthenticatedUser;
+import com.adpulse.campaign.domain.Campaign;
 import com.adpulse.campaign.service.CampaignService;
+import com.adpulse.reporting.repo.ReportingRepository;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -18,24 +20,33 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/v1/campaigns")
 public class CampaignController {
 
     private final CampaignService campaignService;
+    private final ReportingRepository reportingRepository;
 
-    public CampaignController(CampaignService campaignService) {
+    public CampaignController(CampaignService campaignService, ReportingRepository reportingRepository) {
         this.campaignService = campaignService;
+        this.reportingRepository = reportingRepository;
     }
 
     @GetMapping
     public Page<CampaignResponse> list(@AuthenticationPrincipal AuthenticatedUser principal, Pageable pageable) {
-        return campaignService.list(principal, pageable).map(CampaignResponse::from);
+        Page<Campaign> page = campaignService.list(principal, pageable);
+        List<Long> ids = page.getContent().stream().map(Campaign::getId).toList();
+        Map<Long, Long> spendByCampaign = reportingRepository.spendByCampaignIds(ids);
+        return page.map(campaign -> CampaignResponse.from(campaign, spendByCampaign.getOrDefault(campaign.getId(), 0L)));
     }
 
     @GetMapping("/{id}")
     public CampaignResponse get(@AuthenticationPrincipal AuthenticatedUser principal, @PathVariable Long id) {
-        return CampaignResponse.from(campaignService.get(principal, id));
+        Campaign campaign = campaignService.get(principal, id);
+        return CampaignResponse.from(campaign, reportingRepository.spendForCampaign(campaign.getId()));
     }
 
     @PostMapping
@@ -44,7 +55,8 @@ public class CampaignController {
             @AuthenticationPrincipal AuthenticatedUser principal,
             @Valid @RequestBody CampaignRequest request
     ) {
-        CampaignResponse response = CampaignResponse.from(campaignService.create(principal, request));
+        Campaign campaign = campaignService.create(principal, request);
+        CampaignResponse response = CampaignResponse.from(campaign, 0L);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -55,7 +67,8 @@ public class CampaignController {
             @PathVariable Long id,
             @Valid @RequestBody CampaignRequest request
     ) {
-        return CampaignResponse.from(campaignService.update(principal, id, request));
+        Campaign campaign = campaignService.update(principal, id, request);
+        return CampaignResponse.from(campaign, reportingRepository.spendForCampaign(campaign.getId()));
     }
 
     @DeleteMapping("/{id}")
@@ -68,18 +81,21 @@ public class CampaignController {
     @PostMapping("/{id}/activate")
     @PreAuthorize("hasRole('ADVERTISER')")
     public CampaignResponse activate(@AuthenticationPrincipal AuthenticatedUser principal, @PathVariable Long id) {
-        return CampaignResponse.from(campaignService.activate(principal, id));
+        Campaign campaign = campaignService.activate(principal, id);
+        return CampaignResponse.from(campaign, reportingRepository.spendForCampaign(campaign.getId()));
     }
 
     @PostMapping("/{id}/pause")
     @PreAuthorize("hasRole('ADVERTISER')")
     public CampaignResponse pause(@AuthenticationPrincipal AuthenticatedUser principal, @PathVariable Long id) {
-        return CampaignResponse.from(campaignService.pause(principal, id));
+        Campaign campaign = campaignService.pause(principal, id);
+        return CampaignResponse.from(campaign, reportingRepository.spendForCampaign(campaign.getId()));
     }
 
     @PostMapping("/{id}/resume")
     @PreAuthorize("hasRole('ADVERTISER')")
     public CampaignResponse resume(@AuthenticationPrincipal AuthenticatedUser principal, @PathVariable Long id) {
-        return CampaignResponse.from(campaignService.resume(principal, id));
+        Campaign campaign = campaignService.resume(principal, id);
+        return CampaignResponse.from(campaign, reportingRepository.spendForCampaign(campaign.getId()));
     }
 }

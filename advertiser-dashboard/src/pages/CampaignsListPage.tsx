@@ -1,10 +1,67 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { listCampaigns } from '../api/campaigns'
+import { activateCampaign, deleteCampaign, listCampaigns, pauseCampaign, resumeCampaign } from '../api/campaigns'
+import { ApiError } from '../api/client'
+import type { CampaignResponse } from '../api/types'
 import { QueryState } from '../components/QueryState'
 import { StatusBadge } from '../components/StatusBadge'
 import { formatMicros } from '../lib/money'
+
+type CampaignAction = 'activate' | 'pause' | 'resume' | 'delete'
+
+function CampaignRowActions({ campaign }: { campaign: CampaignResponse }) {
+  const queryClient = useQueryClient()
+  const [actionError, setActionError] = useState<string | null>(null)
+
+  const mutation = useMutation({
+    mutationFn: async (action: CampaignAction): Promise<void> => {
+      switch (action) {
+        case 'activate':
+          await activateCampaign(campaign.id)
+          return
+        case 'pause':
+          await pauseCampaign(campaign.id)
+          return
+        case 'resume':
+          await resumeCampaign(campaign.id)
+          return
+        case 'delete':
+          await deleteCampaign(campaign.id)
+          return
+      }
+    },
+    onSuccess: () => {
+      setActionError(null)
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] })
+    },
+    onError: (error) => {
+      setActionError(error instanceof ApiError ? error.problem.detail ?? error.message : 'Action failed')
+    },
+  })
+
+  const action = campaign.status === 'DRAFT' ? 'activate' : campaign.status === 'ACTIVE' ? 'pause' : campaign.status === 'PAUSED' ? 'resume' : null
+  const actionLabel = action === 'activate' ? 'Activate' : action === 'pause' ? 'Pause' : action === 'resume' ? 'Resume' : null
+
+  return (
+    <div className="row-actions">
+      <Link className="table-action-button" to={`/campaigns/${campaign.id}/edit`}>
+        Edit
+      </Link>
+      {action && actionLabel && (
+        <button type="button" onClick={() => mutation.mutate(action)} disabled={mutation.isPending}>
+          {mutation.isPending ? `${actionLabel}…` : actionLabel}
+        </button>
+      )}
+      {campaign.status === 'DRAFT' && (
+        <button type="button" className="secondary danger" onClick={() => mutation.mutate('delete')} disabled={mutation.isPending}>
+          Delete
+        </button>
+      )}
+      {actionError && <span className="row-action-error">{actionError}</span>}
+    </div>
+  )
+}
 
 export function CampaignsListPage() {
   const [page, setPage] = useState(0)
@@ -19,6 +76,7 @@ export function CampaignsListPage() {
         <div>
           <p className="page-eyebrow">Manage</p>
           <h1>Campaigns</h1>
+          <p className="page-description">Manage delivery, budgets, and lifetime spend in one place.</p>
         </div>
         <Link to="/campaigns/new">
           <button type="button">New campaign</button>
@@ -35,6 +93,8 @@ export function CampaignsListPage() {
                 <th className="numeric">Bid</th>
                 <th className="numeric">Daily budget</th>
                 <th className="numeric">Total budget</th>
+                <th className="numeric">Spend till now</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -49,6 +109,10 @@ export function CampaignsListPage() {
                   <td className="numeric">{formatMicros(campaign.bidMicros)}</td>
                   <td className="numeric">{formatMicros(campaign.dailyBudgetMicros)}</td>
                   <td className="numeric">{formatMicros(campaign.totalBudgetMicros)}</td>
+                  <td className="numeric spend-cell">{formatMicros(campaign.spendMicros)}</td>
+                  <td>
+                    <CampaignRowActions campaign={campaign} />
+                  </td>
                 </tr>
               ))}
             </tbody>

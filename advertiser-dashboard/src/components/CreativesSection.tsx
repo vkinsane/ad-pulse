@@ -2,27 +2,13 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { z } from 'zod'
 import { createCreative, deleteCreative, listCreatives, updateCreative } from '../api/creatives'
 import { ApiError } from '../api/client'
 import type { CreativeResponse } from '../api/types'
-import { FormField } from './FormField'
+import { creativeSchema, type CreativeFormValues as FormValues, type CreativeSubmitValues as SubmitValues } from '../lib/creativeForm'
+import { CreativeFormFields } from './CreativeFormFields'
 import { QueryState } from './QueryState'
 import { StatusBadge } from './StatusBadge'
-
-const schema = z.object({
-  headline: z.string().min(1, 'Required'),
-  imageUrl: z.string().min(1, 'Required'),
-  clickUrl: z.string().min(1, 'Required'),
-  width: z.coerce.number().int().positive('Must be greater than 0'),
-  height: z.coerce.number().int().positive('Must be greater than 0'),
-})
-// z.coerce makes the schema's input type (pre-coercion, what useForm's
-// generic needs) differ from its output type (post-coercion, what the
-// resolver actually hands the submit callback) -- z.input here, not
-// z.infer, is what keeps that distinction type-safe end to end.
-type FormValues = z.input<typeof schema>
-type SubmitValues = z.output<typeof schema>
 
 function CreativeForm({
   campaignId,
@@ -40,7 +26,7 @@ function CreativeForm({
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<FormValues, unknown, SubmitValues>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(creativeSchema),
     defaultValues: editing
       ? { headline: editing.headline, imageUrl: editing.imageUrl, clickUrl: editing.clickUrl, width: editing.width, height: editing.height }
       : { width: 300, height: 250 },
@@ -56,26 +42,10 @@ function CreativeForm({
   })
 
   return (
-    <form className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12 }} onSubmit={handleSubmit((v) => mutation.mutate(v))}>
-      <FormField label="Headline" error={errors.headline?.message}>
-        <input type="text" {...register('headline')} />
-      </FormField>
-      <FormField label="Image URL" error={errors.imageUrl?.message}>
-        <input type="text" {...register('imageUrl')} />
-      </FormField>
-      <FormField label="Click URL (landing page)" error={errors.clickUrl?.message}>
-        <input type="text" {...register('clickUrl')} />
-      </FormField>
-      <div style={{ display: 'flex', gap: 10 }}>
-        <FormField label="Width" error={errors.width?.message}>
-          <input type="number" {...register('width')} />
-        </FormField>
-        <FormField label="Height" error={errors.height?.message}>
-          <input type="number" {...register('height')} />
-        </FormField>
-      </div>
+    <form className="card creative-form" onSubmit={handleSubmit((v) => mutation.mutate(v))}>
+      <CreativeFormFields register={register} errors={errors} />
       {formError && <p className="form-error">{formError}</p>}
-      <div style={{ display: 'flex', gap: 8 }}>
+      <div className="form-actions">
         <button type="submit" disabled={isSubmitting || mutation.isPending}>
           {editing ? 'Save' : 'Add creative'}
         </button>

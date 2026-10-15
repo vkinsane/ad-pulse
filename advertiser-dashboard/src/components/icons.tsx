@@ -88,10 +88,17 @@ export function IconWallet() {
 
 export function PulseLogo() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" className="pulse-logo">
       <circle cx="12" cy="12" r="11" stroke="currentColor" strokeWidth="1.6" opacity="0.35" />
-      <path d="M4 12.5h3.2L9 7l3 10 2.2-7.5h1.6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M16 12.5h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <path
+        className="pulse-logo-wave"
+        d="M4 12.5 H7.2 L9 7 L12 17 L14.2 9.5 H15.8 L16 12.5 H20"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        pathLength={100}
+      />
     </svg>
   )
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { API_BASE, serve, type ServeResponse } from '../api'
 
 /** No real geo-IP/UA sniffing here (out of scope for a demo) -- a real
@@ -10,10 +10,11 @@ function demoDevice(): string {
   return window.innerWidth < 768 ? 'mobile' : 'desktop'
 }
 
-export function AdSlot({ slotId, width, height, label }: { slotId: number; width: number; height: number; label: string }) {
+export function AdSlot({ slotId, width, height, label, fallbackImageUrl }: { slotId: number; width: number; height: number; label: string; fallbackImageUrl: string }) {
   const [creative, setCreative] = useState<ServeResponse | null>(null)
   const [status, setStatus] = useState<'loading' | 'filled' | 'empty'>('loading')
   const [impressionFired, setImpressionFired] = useState(false)
+  const [imageStatus, setImageStatus] = useState<'creative' | 'fallback' | 'unavailable'>('creative')
   // React 18 StrictMode double-invokes effects in dev -- and /serve mints a
   // fresh token/requestId on every call, so a naive effect would fire two
   // genuinely different impressions (no dedupe collision, since dedupe
@@ -48,7 +49,8 @@ export function AdSlot({ slotId, width, height, label }: { slotId: number; width
   }, [slotId])
 
   return (
-    <div className="ad-slot" style={{ width, height }}>
+    <div className={`ad-slot ${width > height * 3 ? 'ad-slot--banner' : 'ad-slot--rectangle'}`} style={{ width }}>
+      <div className="ad-slot-frame" style={{ aspectRatio: `${width} / ${height}` }}>
       {status === 'loading' && <div className="ad-slot-placeholder">Loading ad…</div>}
 
       {status === 'empty' && (
@@ -58,23 +60,23 @@ export function AdSlot({ slotId, width, height, label }: { slotId: number; width
       )}
 
       {status === 'filled' && creative && (
-        <a className="ad-slot-link" href={API_BASE + creative.clickUrl} target="_blank" rel="noopener">
-          {/* Seeded demo creatives point at placeholder example.com images
-              that don't actually resolve -- fall back to a styled text
-              card instead of a broken-image icon. */}
-          <img
-            src={creative.imageUrl}
-            alt={creative.headline}
+        <a className={`ad-slot-link${imageStatus !== 'creative' ? ' ad-slot-link--fallback' : ''}`} href={API_BASE + creative.clickUrl} target="_blank" rel="noopener" aria-label={`${creative.headline} (opens in a new tab)`}>
+          {/* Failed demo URLs get local photography. The served headline,
+              click token, and impression beacon still belong to the real ad. */}
+          {imageStatus !== 'unavailable' && <img
+            src={imageStatus === 'creative' ? creative.imageUrl : fallbackImageUrl}
+            alt={imageStatus === 'creative' ? creative.headline : ''}
             width={width}
             height={height}
-            onError={(e: SyntheticEvent<HTMLImageElement>) => {
-              e.currentTarget.style.display = 'none'
-            }}
-          />
-          <span className="ad-slot-headline">{creative.headline}</span>
-          <span className="ad-slot-cta">Shop now →</span>
+            onError={() => setImageStatus((current) => current === 'creative' ? 'fallback' : 'unavailable')}
+          />}
+          {imageStatus !== 'creative' && <div className="ad-slot-copy">
+            <span className="ad-slot-headline">{creative.headline}</span>
+            <span className="ad-slot-cta">Shop now <span aria-hidden="true">↗</span></span>
+          </div>}
         </a>
       )}
+      </div>
 
       <div className="ad-slot-caption">
         {label}

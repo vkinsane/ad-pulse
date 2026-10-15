@@ -13,6 +13,7 @@ public record CampaignResponse(
         long bidMicros,
         long dailyBudgetMicros,
         long totalBudgetMicros,
+        long spendMicros,
         Instant startAt,
         Instant endAt,
         Map<String, Object> targeting,
@@ -21,7 +22,8 @@ public record CampaignResponse(
         Instant updatedAt
 ) {
 
-    public static CampaignResponse from(Campaign campaign) {
+    /** spendMicros is looked up from the pacing ledger by the caller -- see CampaignController. */
+    public static CampaignResponse from(Campaign campaign, long spendMicros) {
         return new CampaignResponse(
                 campaign.getId(),
                 campaign.getAdvertiserId(),
@@ -30,6 +32,7 @@ public record CampaignResponse(
                 campaign.getBidMicros(),
                 campaign.getDailyBudgetMicros(),
                 campaign.getTotalBudgetMicros(),
+                spendMicros,
                 campaign.getStartAt(),
                 campaign.getEndAt(),
                 campaign.getTargeting(),

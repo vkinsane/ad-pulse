@@ -10,7 +10,10 @@ import org.springframework.stereotype.Repository;
 import java.math.BigDecimal;
 import java.sql.Date;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /** All reads come from creative_daily_rollup (see V3 migration), not the raw partitioned tables. */
 @Repository
@@ -48,6 +51,35 @@ public class ReportingRepository {
                 rs.getLong("cumulative_spend_micros"),
                 rs.getBigDecimal("ctr_percent")
         ), campaignId, Date.valueOf(from), Date.valueOf(to));
+    }
+
+    /**
+     * Lifetime spend for one campaign, straight from the pacing ledger (not
+     * the rollup -- this is "spend to date," unbounded by any reporting
+     * date range, so the live ledger is the only correct source).
+     */
+    public long spendForCampaign(Long campaignId) {
+        Long total = jdbcTemplate.queryForObject(
+                "SELECT COALESCE(SUM(spend_micros), 0) FROM campaign_spend_daily WHERE campaign_id = ?",
+                Long.class, campaignId
+        );
+        return total != null ? total : 0L;
+    }
+
+    /** Same as {@link #spendForCampaign}, batched for a page of campaigns to avoid N+1 queries. */
+    public Map<Long, Long> spendByCampaignIds(List<Long> campaignIds) {
+        if (campaignIds.isEmpty()) {
+            return Map.of();
+        }
+        String placeholders = campaignIds.stream().map(id -> "?").collect(Collectors.joining(","));
+        String sql = "SELECT campaign_id, SUM(spend_micros) AS spend_micros FROM campaign_spend_daily "
+                + "WHERE campaign_id IN (" + placeholders + ") GROUP BY campaign_id";
+
+        Map<Long, Long> result = new HashMap<>();
+        jdbcTemplate.query(sql, rs -> {
+            result.put(rs.getLong("campaign_id"), rs.getLong("spend_micros"));
+        }, campaignIds.toArray());
+        return result;
     }
 
     public List<CreativeMetric> byCreative(Long campaignId) {

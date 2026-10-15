@@ -40,10 +40,9 @@ export function RegisterPage() {
   return (
     <div className="auth-page">
       <form className="auth-form" onSubmit={handleSubmit(onSubmit)}>
-        <span className="app-brand-mark">
-          <PulseLogo />
-        </span>
-        <h1>Register</h1>
+        <span className="app-brand"><span className="app-brand-mark"><PulseLogo /></span>AdPulse</span>
+        <h1>Create your account</h1>
+        <p className="auth-intro">Your campaigns and reporting, in one workspace.</p>
         <FormField label="Company / Advertiser name" error={errors.advertiserName?.message}>
           <input type="text" {...register('advertiserName')} autoComplete="organization" />
         </FormField>

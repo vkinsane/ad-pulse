@@ -5,9 +5,12 @@ import { useForm } from 'react-hook-form'
 import { useNavigate, useParams } from 'react-router-dom'
 import { z } from 'zod'
 import { createCampaign, getCampaign, updateCampaign } from '../api/campaigns'
+import { createCreative } from '../api/creatives'
 import { ApiError } from '../api/client'
-import type { CampaignRequest, Targeting } from '../api/types'
+import type { CampaignRequest, CreativeRequest, Targeting } from '../api/types'
+import { CreativesSection } from '../components/CreativesSection'
 import { FormField } from '../components/FormField'
+import { StagedCreativeEditor } from '../components/StagedCreativeEditor'
 import { RUPEES_PATTERN, microsToRupees, rupeesToMicros } from '../lib/money'
 
 const rupeesField = z
@@ -67,6 +70,11 @@ export function CampaignFormPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [formError, setFormError] = useState<string | null>(null)
+  const [stagedCreatives, setStagedCreatives] = useState<CreativeRequest[]>([])
+  // Set only when creating a brand-new campaign AND at least one staged
+  // creative failed to save -- switches this page into a "finish up here"
+  // view (real CreativesSection, for retrying) instead of auto-navigating.
+  const [createdCampaignId, setCreatedCampaignId] = useState<number | null>(null)
 
   const { data: existing } = useQuery({
     queryKey: ['campaign', id],
@@ -96,10 +104,32 @@ export function CampaignFormPage() {
   }, [existing, reset])
 
   const mutation = useMutation({
-    mutationFn: (body: CampaignRequest) => (isEdit ? updateCampaign(Number(id), body) : createCampaign(body)),
-    onSuccess: (campaign) => {
+    mutationFn: async (body: CampaignRequest) => {
+      if (isEdit) {
+        const campaign = await updateCampaign(Number(id), body)
+        return { campaign, creativeFailures: 0, creativeTotal: 0 }
+      }
+
+      const campaign = await createCampaign(body)
+      if (stagedCreatives.length === 0) {
+        return { campaign, creativeFailures: 0, creativeTotal: 0 }
+      }
+      const results = await Promise.allSettled(stagedCreatives.map((creative) => createCreative(campaign.id, creative)))
+      const creativeFailures = results.filter((r) => r.status === 'rejected').length
+      return { campaign, creativeFailures, creativeTotal: stagedCreatives.length }
+    },
+    onSuccess: ({ campaign, creativeFailures, creativeTotal }) => {
       queryClient.invalidateQueries({ queryKey: ['campaigns'] })
       queryClient.invalidateQueries({ queryKey: ['campaign', id] })
+      queryClient.invalidateQueries({ queryKey: ['creatives', campaign.id] })
+
+      if (!isEdit && creativeFailures > 0) {
+        setCreatedCampaignId(campaign.id)
+        setFormError(
+          `Campaign created, but ${creativeFailures} of ${creativeTotal} creative${creativeTotal === 1 ? '' : 's'} failed to save. Retry below.`,
+        )
+        return
+      }
       navigate(`/campaigns/${campaign.id}`)
     },
     onError: (err) => {
@@ -129,45 +159,88 @@ export function CampaignFormPage() {
     })
   }
 
-  return (
-    <div>
-      <h1>{isEdit ? 'Edit campaign' : 'New campaign'}</h1>
-      <form className="auth-form" style={{ width: 480 }} onSubmit={handleSubmit(onSubmit)}>
-        <FormField label="Name" error={errors.name?.message}>
-          <input type="text" {...register('name')} />
-        </FormField>
-        <FormField label="Bid (₹ per click)" error={errors.bidRupees?.message}>
-          <input type="text" inputMode="decimal" placeholder="0.50" {...register('bidRupees')} />
-        </FormField>
-        <FormField label="Daily budget (₹)" error={errors.dailyBudgetRupees?.message}>
-          <input type="text" inputMode="decimal" placeholder="500.00" {...register('dailyBudgetRupees')} />
-        </FormField>
-        <FormField label="Total budget (₹)" error={errors.totalBudgetRupees?.message}>
-          <input type="text" inputMode="decimal" placeholder="10000.00" {...register('totalBudgetRupees')} />
-        </FormField>
-        <FormField label="Start" error={errors.startAt?.message}>
-          <input type="datetime-local" {...register('startAt')} />
-        </FormField>
-        <FormField label="End" error={errors.endAt?.message}>
-          <input type="datetime-local" {...register('endAt')} />
-        </FormField>
-
-        <h3 style={{ margin: '8px 0 0' }}>Targeting (optional)</h3>
-        <FormField label="Cities (comma-separated)">
-          <input type="text" placeholder="Mumbai, Pune" {...register('cities')} />
-        </FormField>
-        <FormField label="Devices (comma-separated)">
-          <input type="text" placeholder="mobile, desktop" {...register('devices')} />
-        </FormField>
-        <FormField label="Hours 0-23 (comma-separated)">
-          <input type="text" placeholder="9, 10, 18" {...register('hours')} />
-        </FormField>
-
+  if (createdCampaignId) {
+    return (
+      <div className="form-page">
+        <h1>{existing?.name ?? 'Campaign created'}</h1>
         {formError && <p className="form-error">{formError}</p>}
-        <button type="submit" disabled={isSubmitting || mutation.isPending}>
-          {isEdit ? 'Save changes' : 'Create campaign'}
-        </button>
+        <CreativesSection campaignId={createdCampaignId} />
+        <div className="form-actions" style={{ marginTop: 18 }}>
+          <button type="button" onClick={() => navigate(`/campaigns/${createdCampaignId}`)}>
+            Continue to campaign →
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="form-page">
+      <h1>{isEdit ? 'Edit campaign' : 'New campaign'}</h1>
+
+      <form onSubmit={handleSubmit(onSubmit)}>
+        <div className="form-section">
+          <FormField label="Name" error={errors.name?.message}>
+            <input type="text" {...register('name')} />
+          </FormField>
+        </div>
+
+        <div className="form-section">
+          <h3>Bid &amp; budget</h3>
+          <div className="form-grid-3">
+            <FormField label="Bid (₹ per click)" error={errors.bidRupees?.message}>
+              <input type="text" inputMode="decimal" placeholder="0.50" {...register('bidRupees')} />
+            </FormField>
+            <FormField label="Daily budget (₹)" error={errors.dailyBudgetRupees?.message}>
+              <input type="text" inputMode="decimal" placeholder="500.00" {...register('dailyBudgetRupees')} />
+            </FormField>
+            <FormField label="Total budget (₹)" error={errors.totalBudgetRupees?.message}>
+              <input type="text" inputMode="decimal" placeholder="10000.00" {...register('totalBudgetRupees')} />
+            </FormField>
+          </div>
+        </div>
+
+        <div className="form-section">
+          <h3>Schedule</h3>
+          <div className="form-grid-2">
+            <FormField label="Start" error={errors.startAt?.message}>
+              <input type="datetime-local" {...register('startAt')} />
+            </FormField>
+            <FormField label="End" error={errors.endAt?.message}>
+              <input type="datetime-local" {...register('endAt')} />
+            </FormField>
+          </div>
+        </div>
+
+        <div className="form-section">
+          <h3>Targeting (optional)</h3>
+          <div className="form-grid-3">
+            <FormField label="Cities (comma-separated)">
+              <input type="text" placeholder="Mumbai, Pune" {...register('cities')} />
+            </FormField>
+            <FormField label="Devices (comma-separated)">
+              <input type="text" placeholder="mobile, desktop" {...register('devices')} />
+            </FormField>
+            <FormField label="Hours 0-23 (comma-separated)">
+              <input type="text" placeholder="9, 10, 18" {...register('hours')} />
+            </FormField>
+          </div>
+        </div>
+
+        {formError && <p className="form-error" style={{ marginBottom: 14 }}>{formError}</p>}
+        <div className="form-actions">
+          <button type="submit" disabled={isSubmitting || mutation.isPending}>
+            {isEdit ? 'Save changes' : 'Create campaign'}
+          </button>
+        </div>
       </form>
+
+      {!isEdit && (
+        <div style={{ marginTop: 28 }}>
+          <StagedCreativeEditor value={stagedCreatives} onChange={setStagedCreatives} />
+        </div>
+      )}
+      {isEdit && <CreativesSection campaignId={Number(id)} />}
     </div>
   )
 }

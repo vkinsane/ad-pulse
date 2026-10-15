@@ -32,6 +32,7 @@ export interface CampaignResponse {
   bidMicros: number
   dailyBudgetMicros: number
   totalBudgetMicros: number
+  spendMicros: number
   startAt: string
   endAt: string
   targeting: Targeting

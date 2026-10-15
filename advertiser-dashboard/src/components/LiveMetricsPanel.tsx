@@ -8,7 +8,7 @@ export function LiveMetricsPanel() {
   return (
     <div className="card live-card">
       <div className="section-header">
-        <h2>Live</h2>
+        <div><h2>Live performance</h2><p>Fresh metrics, streamed as activity comes in.</p></div>
         <span className={`live-status${connected ? ' connected' : ''}`}>
           <span className="live-dot" />
           {connected ? 'Connected' : 'Connecting…'}

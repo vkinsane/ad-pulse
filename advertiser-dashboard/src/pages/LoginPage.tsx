@@ -37,10 +37,9 @@ export function LoginPage() {
   return (
     <div className="auth-page">
       <form className="auth-form" onSubmit={handleSubmit(onSubmit)}>
-        <span className="app-brand-mark">
-          <PulseLogo />
-        </span>
-        <h1>Log in</h1>
+        <span className="app-brand"><span className="app-brand-mark"><PulseLogo /></span>AdPulse</span>
+        <h1>Welcome back</h1>
+        <p className="auth-intro">Log in to your advertiser workspace.</p>
         <FormField label="Email" error={errors.email?.message}>
           <input type="email" {...register('email')} autoComplete="email" />
         </FormField>

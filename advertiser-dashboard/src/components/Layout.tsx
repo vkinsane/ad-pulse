@@ -13,8 +13,9 @@ export function Layout() {
             <PulseLogo />
           </span>
           AdPulse
+          <span className="app-brand-caption">Advertiser workspace</span>
         </span>
-        <nav>
+        <nav aria-label="Main navigation">
           <NavLink to="/dashboard" end>
             Dashboard
           </NavLink>

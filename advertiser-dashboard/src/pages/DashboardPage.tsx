@@ -12,6 +12,7 @@ export function DashboardPage() {
     <div>
       <p className="page-eyebrow">Overview</p>
       <h1>Dashboard</h1>
+      <p className="page-description">A clear view of your campaigns, delivery, and spend.</p>
 
       <div className="section">
         <QueryState isLoading={isLoading} error={error}>
