@@ -10,7 +10,9 @@ import { ApiError } from '../api/client'
 import type { CampaignRequest, CreativeRequest, Targeting } from '../api/types'
 import { CreativesSection } from '../components/CreativesSection'
 import { FormField } from '../components/FormField'
+import { MultiSelectDropdown } from '../components/MultiSelectDropdown'
 import { StagedCreativeEditor } from '../components/StagedCreativeEditor'
+import { DEVICE_OPTIONS, HOUR_OPTIONS } from '../lib/targetingOptions'
 import { RUPEES_PATTERN, microsToRupees, rupeesToMicros } from '../lib/money'
 
 const rupeesField = z
@@ -86,6 +88,8 @@ export function CampaignFormPage() {
     register,
     handleSubmit,
     reset,
+    watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema) })
 
@@ -218,11 +222,23 @@ export function CampaignFormPage() {
             <FormField label="Cities (comma-separated)">
               <input type="text" placeholder="Mumbai, Pune" {...register('cities')} />
             </FormField>
-            <FormField label="Devices (comma-separated)">
-              <input type="text" placeholder="mobile, desktop" {...register('devices')} />
+            <FormField label="Devices">
+              <MultiSelectDropdown
+                options={DEVICE_OPTIONS}
+                value={parseCommaList(watch('devices'))}
+                onChange={(devices) => setValue('devices', devices.join(', '), { shouldDirty: true })}
+                allLabel="All devices"
+                countNoun="devices"
+              />
             </FormField>
-            <FormField label="Hours 0-23 (comma-separated)">
-              <input type="text" placeholder="9, 10, 18" {...register('hours')} />
+            <FormField label="Hourly ad slots">
+              <MultiSelectDropdown
+                options={HOUR_OPTIONS}
+                value={parseHours(watch('hours'))}
+                onChange={(hours) => setValue('hours', hours.join(', '), { shouldDirty: true })}
+                allLabel="All hours"
+                countNoun="hourly slots"
+              />
             </FormField>
           </div>
         </div>

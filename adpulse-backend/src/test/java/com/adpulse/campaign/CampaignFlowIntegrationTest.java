@@ -23,6 +23,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * so Flyway migrations, JSONB mapping and optimistic locking are exercised
  * the same way they'd run in production.
  */
+// LEARN [Q89, Q90, Q99]: an INTEGRATION test -- @SpringBootTest starts the whole container (all beans, real
+// security chain, real Postgres), unlike a unit test that instantiates one class with mocks and no Spring.
+// @AutoConfigureMockMvc gives a MockMvc that exercises controllers through the servlet/filter chain without
+// opening a network port. @Autowired on a test field is fine (tests are not instantiated by the app).
+// Missing in this project: Mockito unit tests (checklist T32) and @WebMvcTest slice tests (T33).
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 @AutoConfigureMockMvc

@@ -5,6 +5,11 @@ import com.adpulse.campaign.domain.Campaign;
 import java.time.Instant;
 import java.util.Map;
 
+/**
+ * LEARN [Q41, Q43, Q46]: response DTO. The static factory {@code from(...)} is the Entity -> DTO conversion
+ * done by hand (Factory Method pattern). A mapping library such as ModelMapper/MapStruct can generate this
+ * (Q43, checklist T11); here we keep it manual because spendMicros comes from a different source than the entity.
+ */
 public record CampaignResponse(
         Long id,
         Long advertiserId,

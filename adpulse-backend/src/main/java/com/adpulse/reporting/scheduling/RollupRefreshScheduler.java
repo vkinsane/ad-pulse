@@ -20,6 +20,8 @@ public class RollupRefreshScheduler {
         this.jdbcTemplate = jdbcTemplate;
     }
 
+    // LEARN [Q82]: another fixed-rate job. All @Scheduled methods share ONE scheduler thread by default, so a slow
+    // REFRESH here would delay the other jobs -- see checklist T23 (spring.task.scheduling.pool.size).
     @Scheduled(fixedRateString = "${adpulse.reporting.rollup-refresh-interval-ms}")
     public void refresh() {
         jdbcTemplate.execute("REFRESH MATERIALIZED VIEW CONCURRENTLY creative_daily_rollup");

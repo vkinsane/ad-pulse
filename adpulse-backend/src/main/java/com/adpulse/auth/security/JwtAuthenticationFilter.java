@@ -15,6 +15,19 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.List;
 
+/**
+ * LEARN [Q86, Q85, Q108, Q113, Q110]: a servlet {@code Filter} runs before Spring MVC even picks
+ * a controller (a {@code HandlerInterceptor} runs after, and knows which handler method will run).
+ * That is why authentication belongs in a filter.
+ *
+ * <p>{@code OncePerRequestFilter} is the template-method base class: it guarantees one execution per
+ * request and we only fill in {@code doFilterInternal}. Flow for every request:
+ * read the {@code Authorization: Bearer <jwt>} header -> verify signature + expiry + type
+ * ({@link JwtService#parse}) -> put an {@code Authentication} into the {@code SecurityContextHolder}
+ * (a ThreadLocal) -> continue the chain. A bad/missing token does NOT fail here; the context just
+ * stays empty and the authorization step later answers 401 (Q127).
+ * The "ROLE_" prefix is what {@code hasRole('ADMIN')} looks for (Q114).
+ */
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String BEARER_PREFIX = "Bearer ";

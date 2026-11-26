@@ -14,6 +14,21 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 
+/**
+ * LEARN [Q105, Q106, Q107, Q108, Q110, Q111, Q112]: JWT = JSON Web Token. Three Base64URL parts joined
+ * by dots: {@code header.payload.signature} -- header (algorithm), payload (claims: sub, exp, our
+ * role/email/advertiserId) and an HMAC signature over both using the server-only secret. The payload
+ * is only encoded, NOT encrypted, so never put secrets in it.
+ *
+ * <p>Stateless login: the server stores nothing; any instance holding the key can validate a token
+ * (signature + {@code exp}). A short-lived ACCESS token (15 min) is sent on every API call; a long-lived
+ * REFRESH token (7 days) is only used at /auth/refresh to get a new access token without re-entering the
+ * password. When the access token expires the API answers 401 and the client refreshes. The "type" claim
+ * stops a refresh token being used as an access token.
+ *
+ * <p>{@code @Component} (Q21) = generic "make this a bean" stereotype; it is neither a service nor a repository.
+ * It is a singleton, and its constructor receives config through {@code @Value} (Q34).
+ */
 @Component
 public class JwtService {
 
@@ -72,6 +87,8 @@ public class JwtService {
      *
      * @throws JwtException if the token is invalid, expired, or the wrong type
      */
+    // LEARN [Q110]: validating = verifyWith(key) checks the signature (tamper-proof) and rejects expired
+    // tokens; a JwtException is thrown on failure. We then also check our own "type" claim.
     public AuthenticatedUser parse(String token, String expectedType) {
         Claims claims = Jwts.parser()
                 .verifyWith(key)

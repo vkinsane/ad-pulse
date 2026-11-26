@@ -33,3 +33,8 @@ const rupeeFormatter = new Intl.NumberFormat('en-IN', {
 export function formatMicros(micros: number): string {
   return rupeeFormatter.format(micros / MICROS_PER_RUPEE)
 }
+
+/** 19.99 -> "₹19.99" */
+export function formatRupees(rupees: number): string {
+  return rupeeFormatter.format(rupees)
+}

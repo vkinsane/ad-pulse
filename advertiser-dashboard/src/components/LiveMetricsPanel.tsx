@@ -1,9 +1,9 @@
 import { useLiveMetrics } from '../hooks/useLiveMetrics'
-import { formatMicros } from '../lib/money'
-import { IconCoin, IconCursorClick, IconEye, IconTarget } from './icons'
+import { formatRupees } from '../lib/money'
+import { MultiMetricChart } from './MultiMetricChart'
 
 export function LiveMetricsPanel() {
-  const { metric, connected } = useLiveMetrics()
+  const { metric, history, connected } = useLiveMetrics()
 
   return (
     <div className="card live-card">
@@ -15,44 +15,15 @@ export function LiveMetricsPanel() {
         </span>
       </div>
       {metric ? (
-        <div className="card-grid">
-          <div className="stat-card">
-            <span className="stat-icon">
-              <IconTarget />
-            </span>
-            <div>
-              <div className="stat-label">Active campaigns</div>
-              <div className="stat-value">{metric.campaignsWithActivity}</div>
-            </div>
-          </div>
-          <div className="stat-card">
-            <span className="stat-icon">
-              <IconEye />
-            </span>
-            <div>
-              <div className="stat-label">Impressions</div>
-              <div className="stat-value">{metric.impressions}</div>
-            </div>
-          </div>
-          <div className="stat-card">
-            <span className="stat-icon">
-              <IconCursorClick />
-            </span>
-            <div>
-              <div className="stat-label">Clicks</div>
-              <div className="stat-value">{metric.clicks}</div>
-            </div>
-          </div>
-          <div className="stat-card">
-            <span className="stat-icon stat-icon--money">
-              <IconCoin />
-            </span>
-            <div>
-              <div className="stat-label">Spend</div>
-              <div className="stat-value">{formatMicros(metric.spendMicros)}</div>
-            </div>
-          </div>
-        </div>
+        <MultiMetricChart
+          labels={history.map((h) => new Date(h.at).toLocaleTimeString('en-IN', { hour12: false }))}
+          series={[
+            { name: 'Active campaigns', data: history.map((h) => h.metric.campaignsWithActivity), color: '#4f46e5', format: (v) => String(Math.round(v)) },
+            { name: 'Impressions', data: history.map((h) => h.metric.impressions), color: '#0e7490', format: (v) => Math.round(v).toLocaleString('en-IN') },
+            { name: 'Clicks', data: history.map((h) => h.metric.clicks), color: '#be185d', format: (v) => Math.round(v).toLocaleString('en-IN') },
+            { name: 'Spend', data: history.map((h) => h.metric.spendMicros / 1_000_000), color: '#946009', format: (v) => formatRupees(v) },
+          ]}
+        />
       ) : (
         <p className="page-loading">Waiting for the first snapshot…</p>
       )}

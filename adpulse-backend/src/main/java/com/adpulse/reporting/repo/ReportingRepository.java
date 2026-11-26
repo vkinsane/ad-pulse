@@ -54,6 +54,53 @@ public class ReportingRepository {
     }
 
     /**
+     * Account-wide daily series for the dashboard charts. generate_series
+     * keeps zero-activity days in the result so the charts don't skip them.
+     * advertiserId null means platform-wide (ADMIN).
+     */
+    public List<DailyMetric> overviewDailySeries(Long advertiserId, LocalDate from, LocalDate to) {
+        String sql = """
+                WITH days AS (
+                    SELECT d::date AS day FROM generate_series(?::date, ?::date, interval '1 day') d
+                ), daily AS (
+                    SELECT cr.day, SUM(cr.impressions) AS impressions, SUM(cr.clicks) AS clicks, SUM(cr.spend_micros) AS spend_micros
+                    FROM creative_daily_rollup cr
+                    JOIN campaigns camp ON camp.id = cr.campaign_id
+                    WHERE cr.day BETWEEN ? AND ?
+                    """ + (advertiserId != null ? "AND camp.advertiser_id = ?" : "") + """
+
+                    GROUP BY cr.day
+                ), filled AS (
+                    SELECT days.day,
+                           COALESCE(daily.impressions, 0) AS impressions,
+                           COALESCE(daily.clicks, 0) AS clicks,
+                           COALESCE(daily.spend_micros, 0) AS spend_micros
+                    FROM days LEFT JOIN daily ON daily.day = days.day
+                )
+                SELECT
+                    day, impressions, clicks, spend_micros,
+                    SUM(spend_micros) OVER (ORDER BY day) AS cumulative_spend_micros,
+                    CASE WHEN impressions = 0 THEN 0
+                         ELSE round(clicks::numeric / impressions * 100, 2) END AS ctr_percent
+                FROM filled
+                ORDER BY day
+                """;
+
+        Object[] args = advertiserId != null
+                ? new Object[]{Date.valueOf(from), Date.valueOf(to), Date.valueOf(from), Date.valueOf(to), advertiserId}
+                : new Object[]{Date.valueOf(from), Date.valueOf(to), Date.valueOf(from), Date.valueOf(to)};
+
+        return jdbcTemplate.query(sql, (rs, rowNum) -> new DailyMetric(
+                rs.getDate("day").toLocalDate(),
+                rs.getLong("impressions"),
+                rs.getLong("clicks"),
+                rs.getLong("spend_micros"),
+                rs.getLong("cumulative_spend_micros"),
+                rs.getBigDecimal("ctr_percent")
+        ), args);
+    }
+
+    /**
      * Lifetime spend for one campaign, straight from the pacing ledger (not
      * the rollup -- this is "spend to date," unbounded by any reporting
      * date range, so the live ledger is the only correct source).

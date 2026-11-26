@@ -24,6 +24,8 @@ public class AdvertiserController {
         this.advertiserService = advertiserService;
     }
 
+    // LEARN [Q80]: pagination + sorting for free: Spring MVC builds the Pageable from ?page=&size=&sort=, the repository's
+    // findAll(pageable) adds LIMIT/OFFSET/ORDER BY plus a COUNT query, and Page.map(...) converts each entity to a DTO.
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
     public Page<AdvertiserResponse> list(Pageable pageable) {

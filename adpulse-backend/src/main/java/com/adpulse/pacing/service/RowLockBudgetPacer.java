@@ -31,6 +31,11 @@ public class RowLockBudgetPacer implements BudgetPacer {
         this.campaignRepository = campaignRepository;
     }
 
+    // LEARN [Q60, Q61, Q59]: propagation defaults to REQUIRED -- TrackingService.recordClickAndGetRedirectUrl is
+    // already @Transactional, so this method JOINS that transaction (same connection, same commit/rollback), and
+    // FOR UPDATE keeps its row lock until the OUTER transaction ends. Called with no outer transaction, it would
+    // start its own. Isolation level is the DB default (READ_COMMITTED on Postgres); the explicit row lock is what
+    // gives correctness here (pessimistic locking, vs. the optimistic @Version on Campaign).
     @Override
     @Transactional
     public boolean chargeIfBudgetAllows(Long campaignId, LocalDate day, long costMicros) {

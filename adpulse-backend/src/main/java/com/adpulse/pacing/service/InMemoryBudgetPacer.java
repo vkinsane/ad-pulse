@@ -33,6 +33,16 @@ import java.util.concurrent.atomic.AtomicReference;
  * budget that was already spent -- bounded by flush-interval-ms times
  * throughput, not unbounded.
  */
+/**
+ * LEARN [Q4, Q26, Q6, Q36]: a Spring bean is a singleton by default: ONE instance per container, created at
+ * startup and shared by all request threads. That is exactly why the {@code states} map below is shared
+ * state and must be thread-safe (ConcurrentHashMap + atomics). Injecting this bean a second time hands out the
+ * same instance, never a new one. A request-scoped or prototype bean would lose the in-memory budget on every call.
+ *
+ * <p>{@code @ConditionalOnProperty} is the same mechanism auto-configuration uses internally: the bean is only
+ * registered if {@code adpulse.pacing.strategy} equals "in-memory" (or is missing). That is how config
+ * (application.yml / env var / profile) switches implementations (Q36).
+ */
 @Service
 @ConditionalOnProperty(name = "adpulse.pacing.strategy", havingValue = "in-memory", matchIfMissing = true)
 public class InMemoryBudgetPacer implements BudgetPacer {

@@ -18,6 +18,9 @@ import java.util.List;
  * Publishers and their ad slots are onboarded by AdPulse, not self-serve --
  * there's no "publisher" role yet, so every endpoint here is ADMIN-only.
  */
+// LEARN [Q126, Q114]: @PreAuthorize at CLASS level applies to every method (needs @EnableMethodSecurity).
+// hasRole('ADMIN') is checked against the "ROLE_ADMIN" authority the JWT filter granted. A failed check throws
+// AccessDeniedException -> 403 (authenticated but not allowed), unlike the 401 of a missing token (Q127).
 @RestController
 @RequestMapping("/api/v1/publishers")
 @PreAuthorize("hasRole('ADMIN')")

@@ -120,3 +120,13 @@ export interface ProblemDetail {
   instance?: string
   fieldErrors?: Record<string, string>
 }
+
+export interface InventorySlot {
+  id: number
+  name: string
+  width: number
+  height: number
+  publisherId: number
+  publisherName: string
+  publisherDomain: string
+}

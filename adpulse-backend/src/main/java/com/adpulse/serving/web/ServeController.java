@@ -19,6 +19,9 @@ public class ServeController {
      * Public, unauthenticated, and on the hot path -- this is what a
      * publisher page's ad slot calls directly from the browser.
      */
+    // LEARN [Q51, Q50]: all inputs are query parameters (@RequestParam) -- optional filters (city, device) use
+    // required=false. A path variable would be used if the value identified a resource (/slots/{id}).
+    // Returning ResponseEntity lets us pick the status: 204 No Content = "no fill", a normal outcome.
     @GetMapping("/serve")
     public ResponseEntity<ServeResponse> serve(
             @RequestParam("slot") Long slotId,

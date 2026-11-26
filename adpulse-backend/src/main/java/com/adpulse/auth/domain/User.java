@@ -12,6 +12,16 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.Instant;
 
+/**
+ * LEARN [Q5, Q40, Q71, Q72, Q93]: a JPA entity = a POJO (plain Java class, no framework base class)
+ * mapped to the {@code users} table by annotations. ORM (Q72) maps rows <-> objects so we write no
+ * SQL for CRUD; JPA is the specification (jakarta.persistence.*), Hibernate is the implementation Spring
+ * Boot plugs in. The protected no-arg constructor is required by JPA/Hibernate (it instantiates entities
+ * by reflection); the public one is for our own code.
+ * {@code @Enumerated(STRING)} stores "ADMIN" not 0/1, so reordering the enum can't corrupt data.
+ * {@code IDENTITY} lets Postgres generate the id. Note {@code advertiserId} is a plain Long, not a
+ * {@code @ManyToOne} -- AdPulse has no entity relationships yet (checklist T17).
+ */
 @Entity
 @Table(name = "users")
 public class User {

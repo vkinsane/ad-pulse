@@ -12,6 +12,18 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * LEARN [Q40, Q42, Q58, Q59, Q63, Q114]: the service layer owns business rules (state machine, ownership,
+ * date validation) and transaction boundaries. A controller must not call the repository directly (Q42):
+ * rules would be duplicated across controllers, transactions would be scattered, and the HTTP layer
+ * would be coupled to the persistence model.
+ *
+ * <p>{@code @Transactional} works through a CGLIB proxy around this bean: callers get the proxy, which
+ * begins/commits the transaction around the real method. Hence the private {@code transition(...)} helper
+ * needs no annotation of its own -- it runs inside the transaction its public caller opened. The flip side
+ * (Q63): a public @Transactional method called via {@code this.method()} from the SAME class bypasses the
+ * proxy, so its annotation would be ignored.
+ */
 @Service
 public class CampaignService {
 
@@ -51,6 +63,8 @@ public class CampaignService {
         return campaignRepository.save(campaign);
     }
 
+    // LEARN [Q77]: no repository.save() below -- the entity is managed, so the setters are flushed as an
+    // UPDATE when the transaction commits (dirty checking).
     @Transactional
     public Campaign update(AuthenticatedUser principal, Long id, CampaignRequest request) {
         if (!request.endAt().isAfter(request.startAt())) {
@@ -104,6 +118,8 @@ public class CampaignService {
         return campaign;
     }
 
+    // LEARN [Q114, Q129]: multi-tenant authorization at the data level. @PreAuthorize says WHICH ROLES may
+    // call an endpoint; this check says WHICH ROWS that user may touch (an advertiser only sees their own).
     private Campaign findOwned(AuthenticatedUser principal, Long id) {
         Campaign campaign = campaignRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Campaign " + id + " not found"));

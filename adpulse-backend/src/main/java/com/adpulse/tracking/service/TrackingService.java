@@ -41,7 +41,14 @@ public class TrackingService {
         this.budgetPacer = budgetPacer;
     }
 
-    /** CPC pricing: impressions are recorded for analytics only, at zero cost. */
+    /**
+     * CPC pricing: impressions are recorded for analytics only, at zero cost.
+     *
+     * <p>LEARN [Q58, Q62]: the dedupe insert, the impression insert and the counter update are one unit of work.
+     * If any step throws a RuntimeException the whole transaction rolls back -- including the dedupe row, so a
+     * retried beacon is processed again rather than silently dropped. (A checked exception would NOT roll back
+     * unless {@code rollbackFor} is set, checklist T15.)
+     */
     @Transactional
     public void recordImpression(String token, String city, String device) {
         TrackingToken claims = parse(token, TrackingTokenType.IMPRESSION);

@@ -22,6 +22,14 @@ import java.util.Map;
  * Pricing is CPC-only: bidMicros is the price paid per click.
  * Money is always stored as BIGINT micros (1 INR = 1,000,000 micros) -- never floats.
  */
+/**
+ * LEARN [Q40, Q41, Q77, Q79, Q94]: the Entity is the persistence model; clients never see it directly
+ * -- they get {@code CampaignResponse} (DTO), so DB columns and the API can evolve independently and
+ * internal fields can't leak (Q41).
+ * Inside a transaction a loaded entity is MANAGED by Hibernate's first-level cache (persistence
+ * context): changing a setter is enough, Hibernate notices ("dirty checking") and issues the UPDATE at
+ * commit -- {@code CampaignService.update} never calls save().
+ */
 @Entity
 @Table(name = "campaigns")
 public class Campaign {
@@ -55,10 +63,16 @@ public class Campaign {
     @Column(name = "end_at", nullable = false)
     private Instant endAt;
 
+    // LEARN [Q65]: Hibernate maps this Map to a Postgres jsonb column -- a Postgres-specific type, which is
+    // why tests run on real Postgres (Testcontainers) rather than H2 (Q91/Q99).
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "jsonb")
     private Map<String, Object> targeting = new HashMap<>();
 
+    // LEARN [Q79, Q58]: OPTIMISTIC locking. Hibernate adds "WHERE id=? AND version=?" to every UPDATE and
+    // bumps the number; if two users edit the same campaign concurrently the second UPDATE matches 0 rows
+    // and Spring throws ObjectOptimisticLockingFailureException (mapped to 409 in ApiExceptionHandler).
+    // No DB lock is held while the user thinks -- the opposite of RowLockBudgetPacer's pessimistic FOR UPDATE.
     @Version
     @Column(nullable = false)
     private long version;

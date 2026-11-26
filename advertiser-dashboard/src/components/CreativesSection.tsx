@@ -24,6 +24,8 @@ function CreativeForm({
   const {
     register,
     handleSubmit,
+    watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormValues, unknown, SubmitValues>({
     resolver: zodResolver(creativeSchema),
@@ -43,7 +45,7 @@ function CreativeForm({
 
   return (
     <form className="card creative-form" onSubmit={handleSubmit((v) => mutation.mutate(v))}>
-      <CreativeFormFields register={register} errors={errors} />
+      <CreativeFormFields register={register} errors={errors} watch={watch} setValue={setValue} />
       {formError && <p className="form-error">{formError}</p>}
       <div className="form-actions">
         <button type="submit" disabled={isSubmitting || mutation.isPending}>

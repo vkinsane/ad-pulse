@@ -3,6 +3,8 @@ import { BASE_URL } from '../api/client'
 import { getAccessToken } from '../api/tokenStore'
 import type { LiveMetric } from '../api/types'
 
+const HISTORY_LIMIT = 60
+
 /**
  * Native EventSource can't send custom headers, so it can't authenticate
  * to /api/v1/stream/metrics -- this hand-rolls the SSE wire format over a
@@ -12,6 +14,8 @@ import type { LiveMetric } from '../api/types'
  */
 export function useLiveMetrics() {
   const [metric, setMetric] = useState<LiveMetric | null>(null)
+  // Rolling window of recent snapshots (~2s apart) for the live charts.
+  const [history, setHistory] = useState<{ at: number; metric: LiveMetric }[]>([])
   const [connected, setConnected] = useState(false)
 
   useEffect(() => {
@@ -47,7 +51,9 @@ export function useLiveMetrics() {
           if (line === '') {
             if (dataLines.length > 0) {
               try {
-                setMetric(JSON.parse(dataLines.join('\n')) as LiveMetric)
+                const next = JSON.parse(dataLines.join('\n')) as LiveMetric
+                setMetric(next)
+                setHistory((prev) => [...prev, { at: Date.now(), metric: next }].slice(-HISTORY_LIMIT))
               } catch {
                 // malformed event -- skip it, next one will come in ~2s
               }
@@ -82,5 +88,5 @@ export function useLiveMetrics() {
     }
   }, [])
 
-  return { metric, connected }
+  return { metric, history, connected }
 }

@@ -21,6 +21,10 @@ public class PacingFlushScheduler {
         this.inMemoryBudgetPacer = inMemoryBudgetPacer;
     }
 
+    // LEARN [Q82]: runs on Spring's scheduler thread (requires @EnableScheduling). fixedRate = start every N ms
+    // measured start-to-start; fixedDelay would wait N ms after the previous run FINISHES; cron = calendar times,
+    // e.g. @Scheduled(cron = "0 */5 * * * *") for every five minutes (checklist T23).
+    // The interval comes from application.yml via a ${...} placeholder, so it's changeable per environment.
     @Scheduled(fixedRateString = "${adpulse.pacing.flush-interval-ms}")
     public void flush() {
         inMemoryBudgetPacer.flushPendingSpend();

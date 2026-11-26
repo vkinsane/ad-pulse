@@ -10,6 +10,13 @@ import java.time.LocalDate;
  * serializes every click per campaign+day) and {@link InMemoryBudgetPacer}
  * (v2, lock-free in-process accounting with a batched flush to Postgres).
  */
+/**
+ * LEARN [Q46, Q24, Q25, Q20]: Strategy pattern -- callers (TrackingService) depend on this interface, and
+ * Spring supplies exactly one implementation, chosen by config. Programming to an interface is what lets
+ * us swap implementations without touching callers (and mock them in unit tests). If two implementations were
+ * both beans, injection would be ambiguous (NoUniqueBeanDefinitionException) and we'd need {@code @Primary} or
+ * {@code @Qualifier} (checklist T1); here {@code @ConditionalOnProperty} makes only one bean exist.
+ */
 public interface BudgetPacer {
 
     /**

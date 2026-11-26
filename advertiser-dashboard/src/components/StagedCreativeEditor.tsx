@@ -23,6 +23,8 @@ function StagedForm({
   const {
     register,
     handleSubmit,
+    watch,
+    setValue,
     formState: { errors },
   } = useForm<CreativeFormValues, unknown, CreativeSubmitValues>({
     resolver: zodResolver(creativeSchema),
@@ -31,7 +33,7 @@ function StagedForm({
 
   return (
     <form className="card creative-form" onSubmit={handleSubmit(onSave)}>
-      <CreativeFormFields register={register} errors={errors} />
+      <CreativeFormFields register={register} errors={errors} watch={watch} setValue={setValue} />
       <div className="form-actions">
         <button type="submit">{editing ? 'Save' : 'Add creative'}</button>
         <button type="button" className="secondary" onClick={onCancel}>

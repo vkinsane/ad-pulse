@@ -33,6 +33,11 @@ public class ReportingService {
         return reportingRepository.byCreative(campaignId);
     }
 
+    public List<DailyMetric> overviewDailySeries(AuthenticatedUser principal, LocalDate from, LocalDate to) {
+        Long advertiserScope = principal.isAdmin() ? null : principal.advertiserId();
+        return reportingRepository.overviewDailySeries(advertiserScope, from, to);
+    }
+
     public OverviewMetric overview(AuthenticatedUser principal) {
         Long advertiserScope = principal.isAdmin() ? null : principal.advertiserId();
         return reportingRepository.overview(advertiserScope);

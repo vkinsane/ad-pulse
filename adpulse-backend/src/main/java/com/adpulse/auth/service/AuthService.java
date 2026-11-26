@@ -18,6 +18,16 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * LEARN [Q101, Q102, Q103, Q16, Q17, Q21]: authentication = proving who you are (login: email +
+ * password checked against the BCrypt hash); authorization = what you may do (roles, checked later
+ * by Spring Security). This class does the former.
+ *
+ * <p>{@code @Service} is a {@code @Component} that documents "business logic lives here". It takes its
+ * four dependencies through the constructor (constructor injection, Q16): fields can be {@code final},
+ * the bean can't exist half-built, tests can pass mocks without Spring, and circular dependencies
+ * fail at startup instead of at runtime (Q28).
+ */
 @Service
 public class AuthService {
 
@@ -38,6 +48,12 @@ public class AuthService {
         this.jwtService = jwtService;
     }
 
+    /**
+     * LEARN [Q58, Q62]: two inserts (advertiser + user) must succeed or fail together. Spring wraps this
+     * method in a proxy that opens a DB transaction, commits on normal return and rolls back on an
+     * unchecked exception (RuntimeException/Error) -- e.g. if saving the user fails, the advertiser row
+     * vanishes too. {@code login} below needs no @Transactional: it only reads.
+     */
     @Transactional
     public AuthResponse register(RegisterRequest request) {
         if (userRepository.existsByEmail(request.email())) {

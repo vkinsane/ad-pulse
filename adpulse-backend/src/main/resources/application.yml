@@ -1,3 +1,8 @@
+# LEARN [Q31, Q35, Q36, Q83]: application.yml holds externalized configuration. Spring Boot merges sources in
+# priority order: command line > environment variables > profile files (application-dev.yml) > this file, so any
+# value can be overridden per environment without a rebuild. The "${NAME:default}" syntax reads an environment
+# variable with a fallback -- fine for local dev, but production must supply real secrets via the environment and
+# must not rely on the defaults below (checklist T6/T24). Values are read with @Value (Q34) -- see JwtService.
 spring:
   application:
     name: adpulse-backend
@@ -7,7 +12,12 @@ spring:
     password: adpulse
   jpa:
     hibernate:
+      # LEARN [Q100]: ddl-auto: none|validate|update|create|create-drop. "validate" only CHECKS that entities match
+      # the schema and fails at startup if not; the schema itself is owned by Flyway migrations. validate (or none)
+      # is the right production choice -- update/create* can silently alter or wipe a real database.
       ddl-auto: validate
+    # LEARN [Q68, Q95]: false = no Hibernate session during view rendering, so LAZY associations can't be loaded in
+    # controllers (you get LazyInitializationException instead of hidden queries per row -- the N+1 trap).
     open-in-view: false
   flyway:
     enabled: true

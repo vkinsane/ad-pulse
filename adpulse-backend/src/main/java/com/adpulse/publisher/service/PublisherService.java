@@ -5,10 +5,14 @@ import com.adpulse.publisher.domain.AdSlot;
 import com.adpulse.publisher.domain.Publisher;
 import com.adpulse.publisher.repo.AdSlotRepository;
 import com.adpulse.publisher.repo.PublisherRepository;
+import com.adpulse.publisher.web.InventorySlotResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class PublisherService {
@@ -23,6 +27,19 @@ public class PublisherService {
 
     public List<Publisher> list() {
         return publisherRepository.findAll();
+    }
+
+    public List<InventorySlotResponse> listInventory() {
+        Map<Long, Publisher> publishers = publisherRepository.findAll().stream()
+                .collect(Collectors.toMap(Publisher::getId, Function.identity()));
+        return adSlotRepository.findAll().stream()
+                .filter(slot -> publishers.containsKey(slot.getPublisherId()))
+                .map(slot -> {
+                    Publisher publisher = publishers.get(slot.getPublisherId());
+                    return new InventorySlotResponse(slot.getId(), slot.getName(), slot.getWidth(), slot.getHeight(),
+                            publisher.getId(), publisher.getName(), publisher.getDomain());
+                })
+                .toList();
     }
 
     @Transactional

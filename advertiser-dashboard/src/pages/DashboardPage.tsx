@@ -1,69 +1,41 @@
 import { useQuery } from '@tanstack/react-query'
-import { overview } from '../api/reports'
+import { overview, overviewDaily } from '../api/reports'
 import { LiveMetricsPanel } from '../components/LiveMetricsPanel'
+import { MultiMetricChart } from '../components/MultiMetricChart'
 import { QueryState } from '../components/QueryState'
-import { IconCoin, IconCursorClick, IconEye, IconTarget, IconTrendUp } from '../components/icons'
-import { formatMicros } from '../lib/money'
+import { daysAgo, shortDay, toDateParam } from '../lib/dates'
+import { formatRupees } from '../lib/money'
+
+const RANGE_DAYS = 14
 
 export function DashboardPage() {
-  const { data, isLoading, error } = useQuery({ queryKey: ['overview'], queryFn: overview })
+  const totals = useQuery({ queryKey: ['overview'], queryFn: overview })
+  const { data: series, isLoading, error } = useQuery({
+    queryKey: ['overview-daily', RANGE_DAYS],
+    queryFn: () => overviewDaily(toDateParam(daysAgo(RANGE_DAYS - 1)), toDateParam(new Date())),
+  })
 
   return (
     <div>
       <p className="page-eyebrow">Overview</p>
       <h1>Dashboard</h1>
-      <p className="page-description">A clear view of your campaigns, delivery, and spend.</p>
+      <p className="page-description">
+        A clear view of your campaigns, delivery, and spend — last {RANGE_DAYS} days
+        {totals.data ? ` · ${totals.data.campaignsWithActivity} campaign${totals.data.campaignsWithActivity === 1 ? '' : 's'} with activity` : ''}.
+      </p>
 
       <div className="section">
         <QueryState isLoading={isLoading} error={error}>
-          {data && (
-            <div className="card-grid">
-              <div className="stat-card">
-                <span className="stat-icon">
-                  <IconTarget />
-                </span>
-                <div>
-                  <div className="stat-label">Campaigns with activity</div>
-                  <div className="stat-value">{data.campaignsWithActivity}</div>
-                </div>
-              </div>
-              <div className="stat-card">
-                <span className="stat-icon">
-                  <IconEye />
-                </span>
-                <div>
-                  <div className="stat-label">Impressions</div>
-                  <div className="stat-value">{data.impressions}</div>
-                </div>
-              </div>
-              <div className="stat-card">
-                <span className="stat-icon">
-                  <IconCursorClick />
-                </span>
-                <div>
-                  <div className="stat-label">Clicks</div>
-                  <div className="stat-value">{data.clicks}</div>
-                </div>
-              </div>
-              <div className="stat-card">
-                <span className="stat-icon stat-icon--money">
-                  <IconCoin />
-                </span>
-                <div>
-                  <div className="stat-label">Spend</div>
-                  <div className="stat-value">{formatMicros(data.spendMicros)}</div>
-                </div>
-              </div>
-              <div className="stat-card">
-                <span className="stat-icon stat-icon--success">
-                  <IconTrendUp />
-                </span>
-                <div>
-                  <div className="stat-label">CTR</div>
-                  <div className="stat-value">{data.ctrPercent}%</div>
-                </div>
-              </div>
-            </div>
+          {series && totals.data && (
+            <MultiMetricChart
+              labels={series.map((d) => shortDay(d.day))}
+              series={[
+                { name: 'Impressions', data: series.map((d) => d.impressions), color: '#4f46e5', format: (v) => Math.round(v).toLocaleString('en-IN') },
+                { name: 'Clicks', data: series.map((d) => d.clicks), color: '#0e7490', format: (v) => Math.round(v).toLocaleString('en-IN') },
+                { name: 'Spend', data: series.map((d) => d.spendMicros / 1_000_000), color: '#946009', format: (v) => formatRupees(v) },
+                { name: 'CTR', data: series.map((d) => Number(d.ctrPercent)), color: '#147454', format: (v) => `${Number(v.toFixed(2))}%` },
+              ]}
+            />
           )}
         </QueryState>
       </div>

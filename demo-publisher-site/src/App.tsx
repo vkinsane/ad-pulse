@@ -1,29 +1,12 @@
 import { useState } from 'react'
 import { AdSlot } from './components/AdSlot'
-
-type Category = 'Electronics' | 'Fashion' | 'Home & Living' | 'Beauty'
-
-interface Product {
-  name: string
-  category: Category
-  priceRupees: number
-  originalPriceRupees: number
-  image: string
-  imageAlt: string
-}
-
-const categories: Category[] = ['Electronics', 'Fashion', 'Home & Living', 'Beauty']
-
-const products: Product[] = [
-  { name: 'Studio Wireless Headphones', category: 'Electronics', priceRupees: 2499, originalPriceRupees: 4999, image: 'headphones', imageAlt: 'Black over-ear headphones on a golden yellow background' },
-  { name: 'Minimal Desk Lamp', category: 'Home & Living', priceRupees: 899, originalPriceRupees: 1499, image: 'lamp', imageAlt: 'Modern adjustable desk lamp' },
-  { name: 'Everyday Running Shoes', category: 'Fashion', priceRupees: 1799, originalPriceRupees: 2999, image: 'sneakers', imageAlt: 'Red running shoe with a white sole' },
-  { name: 'The Everyday Accent Chair', category: 'Home & Living', priceRupees: 4299, originalPriceRupees: 6999, image: 'chair', imageAlt: 'Upholstered accent chair with wooden legs' },
-  { name: 'Classic Biker Jacket', category: 'Fashion', priceRupees: 2199, originalPriceRupees: 3799, image: 'jacket', imageAlt: 'Black biker jacket with silver zip details' },
-  { name: 'Portable Bluetooth Speaker', category: 'Electronics', priceRupees: 1599, originalPriceRupees: 2799, image: 'speaker', imageAlt: 'Portable wireless speaker in a product still life' },
-  { name: 'Daily Skincare Essentials', category: 'Beauty', priceRupees: 649, originalPriceRupees: 999, image: 'skincare', imageAlt: 'Skincare bottles arranged with botanical ingredients' },
-  { name: 'Everyday Sunglasses', category: 'Fashion', priceRupees: 999, originalPriceRupees: 1599, image: 'sunglasses', imageAlt: 'Classic dark-framed sunglasses' },
-]
+import { CartDrawer } from './components/CartDrawer'
+import { Checkout } from './components/Checkout'
+import { OrderConfirmation } from './components/OrderConfirmation'
+import { useCart } from './lib/cart'
+import { formatRupees } from './lib/money'
+import { saveOrder, type Order } from './lib/orders'
+import { categories, products, type Category, type Product } from './products'
 
 function discountPercent(product: Product): number {
   return Math.round((1 - product.priceRupees / product.originalPriceRupees) * 100)
@@ -40,9 +23,32 @@ function CartIcon() {
 }
 
 function App() {
-  const [cartCount, setCartCount] = useState(0)
+  const cart = useCart()
+  const [view, setView] = useState<'shop' | 'checkout' | 'confirmation'>('shop')
+  const [order, setOrder] = useState<Order | null>(null)
+  const [justAdded, setJustAdded] = useState<string | null>(null)
   const [category, setCategory] = useState<Category | 'All'>('All')
   const [cartOpen, setCartOpen] = useState(false)
+
+  function goTo(next: 'shop' | 'checkout' | 'confirmation') {
+    setView(next)
+    setCartOpen(false)
+    window.scrollTo({ top: 0 })
+  }
+
+  function addToCart(product: Product) {
+    cart.add(product.id)
+    setJustAdded(product.id)
+    setTimeout(() => setJustAdded((id) => (id === product.id ? null : id)), 1200)
+  }
+
+  function handlePaid(placed: Order) {
+    saveOrder(placed)
+    setOrder(placed)
+    cart.clear()
+    goTo('confirmation')
+  }
+
   const visibleProducts = products.filter((product) => category === 'All' || product.category === category)
 
   return (
@@ -51,21 +57,37 @@ function App() {
 
       <header className="site-header">
         <div className="site-header-inner">
-          <a className="site-logo" href="#" onClick={() => setCategory('All')}>mela<span>.</span></a>
+          <a className="site-logo" href="#" onClick={() => { setCategory('All'); goTo('shop') }}>mela<span>.</span></a>
           <nav className="site-nav" aria-label="Product categories">
             {categories.map((item) => <a key={item} href="#products" onClick={() => setCategory(item)}>{item}</a>)}
           </nav>
           <div className="site-header-actions">
-            <button type="button" className="cart-button" aria-expanded={cartOpen} aria-controls="cart-summary" onClick={() => setCartOpen((open) => !open)}>
+            <button type="button" className="cart-button" aria-haspopup="dialog" onClick={() => setCartOpen(true)}>
               <CartIcon />
               Cart
-              <span className="cart-count" aria-live="polite">{cartCount}</span>
+              <span className="cart-count" aria-live="polite">{cart.totals.itemCount}</span>
             </button>
-            {cartOpen && <div className="cart-summary" id="cart-summary"><strong>{cartCount ? `${cartCount} item${cartCount === 1 ? '' : 's'} in your bag` : 'Your bag is empty'}</strong><p>{cartCount ? 'Thanks for trying Mela! Checkout is not available in this demo.' : 'Find something you love in the collection below.'}</p></div>}
           </div>
         </div>
       </header>
 
+      <CartDrawer
+        open={cartOpen}
+        lines={cart.lines}
+        totals={cart.totals}
+        onClose={() => setCartOpen(false)}
+        onSetQuantity={cart.setQuantity}
+        onCheckout={() => goTo('checkout')}
+      />
+
+      {view === 'checkout' && (cart.lines.length > 0 ? (
+        <Checkout lines={cart.lines} totals={cart.totals} onBack={() => goTo('shop')} onPaid={handlePaid} />
+      ) : (
+        <main className="checkout"><p>Your bag is empty.</p><button type="button" className="primary-button" onClick={() => goTo('shop')}>Back to shop</button></main>
+      ))}
+      {view === 'confirmation' && order && <OrderConfirmation order={order} onContinue={() => goTo('shop')} />}
+
+      {view === 'shop' && (<>
       <div className="banner-slot-wrap">
         <AdSlot slotId={2} width={728} height={90} label="Sponsored" fallbackImageUrl="/images/living-room.jpg" />
       </div>
@@ -94,7 +116,7 @@ function App() {
           </div>
           <div className="product-grid">
             {visibleProducts.map((product) => (
-              <article className="product-card" key={product.name}>
+              <article className="product-card" key={product.id}>
                 <div className="product-tile">
                   <img src={`/images/${product.image}.jpg`} alt={product.imageAlt} width="640" height="640" loading="lazy" decoding="async" />
                   <span className="product-discount">−{discountPercent(product)}%</span>
@@ -103,11 +125,11 @@ function App() {
                   <span className="product-category">{product.category}</span>
                   <h3 className="product-name">{product.name}</h3>
                   <div className="product-price-row">
-                    <span className="product-price">₹{product.priceRupees.toLocaleString('en-IN')}</span>
-                    <span className="product-price-original">₹{product.originalPriceRupees.toLocaleString('en-IN')}</span>
+                    <span className="product-price">{formatRupees(product.priceRupees)}</span>
+                    <span className="product-price-original">{formatRupees(product.originalPriceRupees)}</span>
                   </div>
-                  <button type="button" className="add-to-cart" aria-label={`Add ${product.name} to cart`} onClick={() => setCartCount((c) => c + 1)}>
-                    Add to cart <span aria-hidden="true">+</span>
+                  <button type="button" className="add-to-cart" aria-label={`Add ${product.name} to cart`} onClick={() => addToCart(product)}>
+                    {justAdded === product.id ? 'Added ✓' : 'Add to cart'} <span aria-hidden="true">{justAdded === product.id ? '' : '+'}</span>
                   </button>
                 </div>
               </article>
@@ -125,6 +147,8 @@ function App() {
           </a>
         </aside>
       </main>
+
+      </>)}
 
       <footer className="site-footer">
         <div><a className="site-logo" href="#">mela<span>.</span></a><p>Everyday things. A little more joy.</p></div>

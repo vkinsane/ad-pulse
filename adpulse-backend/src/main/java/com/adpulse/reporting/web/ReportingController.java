@@ -41,6 +41,15 @@ public class ReportingController {
         return reportingService.byCreative(principal, id);
     }
 
+    @GetMapping("/overview/daily")
+    public List<DailyMetric> overviewDaily(
+            @AuthenticationPrincipal AuthenticatedUser principal,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to
+    ) {
+        return reportingService.overviewDailySeries(principal, from, to);
+    }
+
     @GetMapping("/overview")
     public OverviewMetric overview(@AuthenticationPrincipal AuthenticatedUser principal) {
         return reportingService.overview(principal);

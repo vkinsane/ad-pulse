@@ -11,6 +11,14 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/**
+ * LEARN [Q54, Q55, Q56]: global exception handling. {@code @RestControllerAdvice} (= {@code @ControllerAdvice}
+ * + {@code @ResponseBody}) applies to every controller; each {@code @ExceptionHandler} method catches one
+ * exception type and turns it into an HTTP response, so controllers and services just throw
+ * (NotFoundException, ConflictException) and never build error responses. Spring picks the most specific
+ * matching handler. {@code ProblemDetail} is the standard RFC 7807 JSON error body ("type/title/status/detail").
+ * Services throwing the same 404 for "doesn't exist" and "belongs to someone else" avoids leaking which ids exist.
+ */
 @RestControllerAdvice
 public class ApiExceptionHandler {
 

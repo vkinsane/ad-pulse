@@ -23,6 +23,20 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * LEARN [Q48-Q52, Q80, Q115, Q41, Q42, Q39]: REST verbs map to CRUD -- {@code @GetMapping} read,
+ * {@code @PostMapping} create (or an action like /activate), {@code @PutMapping} full replace,
+ * {@code @DeleteMapping} remove (and {@code @PatchMapping} partial update, see AdvertiserController).
+ * {@code @PathVariable} reads a segment of the URL path ({@code /{id}}) and identifies a resource;
+ * {@code @RequestParam} reads the query string ({@code ?from=...}) and filters/modifies the request.
+ * {@code @AuthenticationPrincipal} injects the user the JWT filter authenticated. A {@code Pageable}
+ * parameter is filled from {@code ?page=0&size=20&sort=name,desc}. {@code @PreAuthorize} is RBAC (Q115)
+ * on top of the URL rules in SecurityConfig. The controller maps entity -> DTO ({@code CampaignResponse})
+ * before returning (Q41).
+ *
+ * <p>Known smell (Q42): this controller also injects {@code ReportingRepository} directly -- see
+ * checklist task T12 for moving that lookup behind a service.
+ */
 @RestController
 @RequestMapping("/api/v1/campaigns")
 public class CampaignController {

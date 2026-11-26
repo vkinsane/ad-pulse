@@ -12,3 +12,7 @@ export function dailySeries(campaignId: number, from: string, to: string): Promi
 export function creativeMetrics(campaignId: number): Promise<CreativeMetric[]> {
   return apiFetch(`/api/v1/reports/campaigns/${campaignId}/creatives`, { auth: true })
 }
+
+export function overviewDaily(from: string, to: string): Promise<DailyMetric[]> {
+  return apiFetch(`/api/v1/reports/overview/daily?from=${from}&to=${to}`, { auth: true })
+}

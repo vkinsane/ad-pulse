@@ -14,6 +14,14 @@ import java.util.List;
  * v1's per-click row-lock path; {@link #currentDailySpend}/{@link #flushSpend}
  * are v2's unlocked warm-up read and batched multi-campaign flush.
  */
+/**
+ * LEARN [Q21, Q22, Q65, Q79]: {@code @Repository} is a {@code @Component} for the persistence layer with one
+ * extra behaviour: Spring translates vendor exceptions (SQLException) into its DataAccessException hierarchy.
+ * Stereotypes are interchangeable technically (Q22) but communicate intent and get layer-specific features.
+ * Here we use plain {@code JdbcTemplate} with native SQL (Postgres {@code ON CONFLICT}, {@code FOR UPDATE})
+ * because this is a hot path where JPA's entity/dirty-checking overhead isn't wanted. Always use {@code ?}
+ * placeholders -- never concatenate user input into SQL (SQL injection, Q84).
+ */
 @Repository
 public class PacingRepository {
 
