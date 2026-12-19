@@ -253,7 +253,7 @@ erDiagram
 
 ## 4. Frontend #1 — `advertiser-dashboard`
 
-Vite + React 18/19 + TypeScript, react-router-dom, TanStack Query, React Hook Form + Zod, Recharts. Plain hand-written CSS (`index.css`), no UI library.
+Vite + React 18/19 + TypeScript, react-router-dom, TanStack Query, React Hook Form + Zod, Recharts and ApexCharts. Styled with Tailwind v4 + shadcn tokens, using **Cult UI** components (Halo button/input/field/select/card/badge/progress, RollingNumber, CircuitBoard) vendored into `src/components/ui/` (redesigned 2026-12-20; previously plain hand-written CSS).
 
 ```
 src/

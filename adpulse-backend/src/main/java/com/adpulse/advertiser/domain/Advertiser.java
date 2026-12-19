@@ -1,5 +1,6 @@
 package com.adpulse.advertiser.domain;
 
+import com.adpulse.common.ApiKeys;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -27,6 +28,12 @@ public class Advertiser {
     @Column(nullable = false)
     private AdvertiserStatus status;
 
+    @Column(name = "marketplace_id")
+    private Long marketplaceId;
+
+    @Column(name = "sdk_key", nullable = false, unique = true, updatable = false)
+    private String sdkKey;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -37,6 +44,7 @@ public class Advertiser {
     public Advertiser(String name, AdvertiserStatus status) {
         this.name = name;
         this.status = status;
+        this.sdkKey = ApiKeys.newKey("ak");
     }
 
     public Long getId() {
@@ -53,6 +61,14 @@ public class Advertiser {
 
     public void setStatus(AdvertiserStatus status) {
         this.status = status;
+    }
+
+    public Long getMarketplaceId() {
+        return marketplaceId;
+    }
+
+    public String getSdkKey() {
+        return sdkKey;
     }
 
     public Instant getCreatedAt() {

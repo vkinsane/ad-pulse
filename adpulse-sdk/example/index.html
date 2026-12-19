@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AdPulse SDK example</title>
+  <style>
+    body { margin: 0; font: 15px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1f2937; background: #fff; }
+    main { max-width: 760px; margin: 0 auto; padding: 24px 16px 80px; }
+    h1 { font-size: 24px; margin: 0 0 4px; }
+    .lede { color: #6b7280; margin: 0 0 20px; }
+    .slot-wrap { margin: 20px 0; }
+    .caption { font-size: 12px; color: #6b7280; margin-top: 4px; font-family: ui-monospace, Menlo, monospace; }
+    .caption b { color: #15803d; font-weight: 600; }
+    .filler p { background: #f3f4f6; border-radius: 4px; height: 14px; margin: 14px 0; }
+    .scroll-hint { text-align: center; color: #9ca3af; font-size: 13px; margin: 32px 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>The Daily Gadget</h1>
+    <p class="lede">A plain-HTML publisher page. No framework: the ads below come from one &lt;script&gt; tag.</p>
+
+    <div class="slot-wrap">
+      <div data-adpulse-slot="2" data-width="728" data-height="90" data-city="Pune"></div>
+      <div class="caption" data-caption-for="2">slot 2 · <span>loading</span></div>
+    </div>
+
+    <div class="filler" aria-hidden="true">
+      <p></p><p style="width:85%"></p><p></p><p style="width:70%"></p><p></p><p style="width:90%"></p>
+    </div>
+    <div class="scroll-hint">Scroll down: the rectangle ad below only counts as an impression once you've seen it for 1 second.</div>
+    <div class="filler" aria-hidden="true" style="height:1400px"></div>
+
+    <div class="slot-wrap">
+      <div data-adpulse-slot="3" data-width="300" data-height="250" data-city="Pune"></div>
+      <div class="caption" data-caption-for="3">slot 3 · <span>loading</span></div>
+    </div>
+
+    <div class="filler" aria-hidden="true" style="height:600px"></div>
+  </main>
+
+  <script>
+    // Mirror each slot's data-adpulse-state into its caption, so you can watch
+    // loading → filled → viewed without opening DevTools.
+    new MutationObserver(function (records) {
+      records.forEach(function (record) {
+        var slot = record.target
+        var caption = document.querySelector('[data-caption-for="' + slot.getAttribute('data-adpulse-slot') + '"] span')
+        var state = slot.getAttribute('data-adpulse-state')
+        if (caption) {
+          caption.innerHTML = state === 'viewed' ? '<b>✓ viewable impression recorded</b>' : state
+        }
+      })
+    }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-adpulse-state'] })
+  </script>
+  <script async src="../adpulse.js" data-api="http://localhost:8080" data-key="pk_test_dailypulse"></script>
+</body>
+</html>

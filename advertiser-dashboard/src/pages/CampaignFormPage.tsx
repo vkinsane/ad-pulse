@@ -11,6 +11,10 @@ import type { CampaignRequest, CreativeRequest, Targeting } from '../api/types'
 import { CreativesSection } from '../components/CreativesSection'
 import { FormField } from '../components/FormField'
 import { MultiSelectDropdown } from '../components/MultiSelectDropdown'
+import { PageHeader, Section } from '../components/Page'
+import { FormError } from '../components/QueryState'
+import { Button } from '@/components/ui/button'
+import { HaloInput } from '@/components/ui/halo-input'
 import { StagedCreativeEditor } from '../components/StagedCreativeEditor'
 import { DEVICE_OPTIONS, HOUR_OPTIONS } from '../lib/targetingOptions'
 import { RUPEES_PATTERN, microsToRupees, rupeesToMicros } from '../lib/money'
@@ -165,62 +169,59 @@ export function CampaignFormPage() {
 
   if (createdCampaignId) {
     return (
-      <div className="form-page">
-        <h1>{existing?.name ?? 'Campaign created'}</h1>
-        {formError && <p className="form-error">{formError}</p>}
+      <div className="space-y-6">
+        <PageHeader eyebrow="Campaign" title={existing?.name ?? 'Campaign created'} />
+        {formError && <FormError>{formError}</FormError>}
         <CreativesSection campaignId={createdCampaignId} />
-        <div className="form-actions" style={{ marginTop: 18 }}>
-          <button type="button" onClick={() => navigate(`/campaigns/${createdCampaignId}`)}>
-            Continue to campaign →
-          </button>
-        </div>
+        <Button size="lg" onClick={() => navigate(`/campaigns/${createdCampaignId}`)}>Continue to campaign →</Button>
       </div>
     )
   }
 
   return (
-    <div className="form-page">
-      <h1>{isEdit ? 'Edit campaign' : 'New campaign'}</h1>
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow={isEdit ? 'Campaign' : 'Create'}
+        title={isEdit ? 'Edit campaign' : 'New campaign'}
+        description="Bid, budget, schedule and who sees it."
+      />
 
-      <form onSubmit={handleSubmit(onSubmit)}>
-        <div className="form-section">
+      <form className="space-y-6" onSubmit={handleSubmit(onSubmit)}>
+        <Section title="Basics">
           <FormField label="Name" error={errors.name?.message}>
-            <input type="text" {...register('name')} />
+            <HaloInput type="text" {...register('name')} />
           </FormField>
-        </div>
+        </Section>
 
-        <div className="form-section">
-          <h3>Bid &amp; budget</h3>
-          <div className="form-grid-3">
+        <Section title="Bid & budget" description="Cost per click, and the caps that stop spend.">
+          <div className="grid gap-4 sm:grid-cols-3">
             <FormField label="Bid (₹ per click)" error={errors.bidRupees?.message}>
-              <input type="text" inputMode="decimal" placeholder="0.50" {...register('bidRupees')} />
+              <HaloInput type="text" inputMode="decimal" placeholder="0.50" {...register('bidRupees')} />
             </FormField>
             <FormField label="Daily budget (₹)" error={errors.dailyBudgetRupees?.message}>
-              <input type="text" inputMode="decimal" placeholder="500.00" {...register('dailyBudgetRupees')} />
+              <HaloInput type="text" inputMode="decimal" placeholder="500.00" {...register('dailyBudgetRupees')} />
             </FormField>
             <FormField label="Total budget (₹)" error={errors.totalBudgetRupees?.message}>
-              <input type="text" inputMode="decimal" placeholder="10000.00" {...register('totalBudgetRupees')} />
+              <HaloInput type="text" inputMode="decimal" placeholder="10000.00" {...register('totalBudgetRupees')} />
             </FormField>
           </div>
-        </div>
+        </Section>
 
-        <div className="form-section">
-          <h3>Schedule</h3>
-          <div className="form-grid-2">
+        <Section title="Schedule">
+          <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Start" error={errors.startAt?.message}>
-              <input type="datetime-local" {...register('startAt')} />
+              <HaloInput type="datetime-local" {...register('startAt')} />
             </FormField>
             <FormField label="End" error={errors.endAt?.message}>
-              <input type="datetime-local" {...register('endAt')} />
+              <HaloInput type="datetime-local" {...register('endAt')} />
             </FormField>
           </div>
-        </div>
+        </Section>
 
-        <div className="form-section">
-          <h3>Targeting (optional)</h3>
-          <div className="form-grid-3">
+        <Section title="Targeting (optional)" description="Leave a field empty to serve everywhere.">
+          <div className="grid gap-4 sm:grid-cols-3">
             <FormField label="Cities (comma-separated)">
-              <input type="text" placeholder="Mumbai, Pune" {...register('cities')} />
+              <HaloInput type="text" placeholder="Mumbai, Pune" {...register('cities')} />
             </FormField>
             <FormField label="Devices">
               <MultiSelectDropdown
@@ -241,21 +242,15 @@ export function CampaignFormPage() {
               />
             </FormField>
           </div>
-        </div>
+        </Section>
 
-        {formError && <p className="form-error" style={{ marginBottom: 14 }}>{formError}</p>}
-        <div className="form-actions">
-          <button type="submit" disabled={isSubmitting || mutation.isPending}>
-            {isEdit ? 'Save changes' : 'Create campaign'}
-          </button>
-        </div>
+        {formError && <FormError>{formError}</FormError>}
+        <Button type="submit" size="lg" loading={isSubmitting || mutation.isPending} loadingText="Saving…">
+          {isEdit ? 'Save changes' : 'Create campaign'}
+        </Button>
       </form>
 
-      {!isEdit && (
-        <div style={{ marginTop: 28 }}>
-          <StagedCreativeEditor value={stagedCreatives} onChange={setStagedCreatives} />
-        </div>
-      )}
+      {!isEdit && <StagedCreativeEditor value={stagedCreatives} onChange={setStagedCreatives} />}
       {isEdit && <CreativesSection campaignId={Number(id)} />}
     </div>
   )

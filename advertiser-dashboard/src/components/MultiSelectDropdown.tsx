@@ -1,4 +1,6 @@
+import { Check, ChevronDown } from 'lucide-react'
 import { useEffect, useRef } from 'react'
+import { cn } from '@/lib/utils'
 
 export interface MultiSelectOption<T extends string | number> {
   value: T
@@ -12,7 +14,9 @@ export function MultiSelectDropdown<T extends string | number>({
   onChange,
   allLabel,
   countNoun,
+  id,
 }: {
+  id?: string
   options: MultiSelectOption<T>[]
   value: T[]
   onChange: (value: T[]) => void
@@ -38,24 +42,42 @@ export function MultiSelectDropdown<T extends string | number>({
   const summary = value.length === 0 ? allLabel : value.length <= 2 ? value.map(labelOf).join(', ') : `${value.length} ${countNoun} selected`
 
   return (
-    <details className="hour-select" ref={ref}>
-      <summary>{summary}</summary>
-      <div className="hour-select-menu">
-        <div className="hour-select-actions">
-          <button type="button" className="link-button" onClick={() => onChange(options.map((o) => o.value))}>
+    <details className="group relative" ref={ref}>
+      <summary
+        id={id}
+        className="flex h-10 cursor-pointer list-none items-center justify-between gap-2 rounded-xl border bg-card px-3 text-sm shadow-xs transition-colors hover:bg-muted/50 [&::-webkit-details-marker]:hidden"
+      >
+        <span className="truncate">{summary}</span>
+        <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
+      </summary>
+      <div className="absolute z-30 mt-2 w-full min-w-64 rounded-xl border bg-popover p-2 text-popover-foreground shadow-lg">
+        <div className="mb-2 flex justify-between px-1 text-xs">
+          <button type="button" className="font-medium text-foreground hover:underline" onClick={() => onChange(options.map((o) => o.value))}>
             Select all
           </button>
-          <button type="button" className="link-button" onClick={() => onChange([])} disabled={value.length === 0}>
+          <button type="button" className="text-muted-foreground hover:underline disabled:opacity-50" onClick={() => onChange([])} disabled={value.length === 0}>
             Clear
           </button>
         </div>
-        <div className={options.length > 6 ? 'hour-select-options hour-select-options--grid' : 'hour-select-options'}>
-          {options.map((o) => (
-            <label key={o.value} className={`hour-select-option${value.includes(o.value) ? ' is-selected' : ''}`}>
-              <input type="checkbox" checked={value.includes(o.value)} onChange={() => toggle(o.value)} />
-              <span>{o.label}</span>
-            </label>
-          ))}
+        <div className={cn('grid gap-1', options.length > 6 ? 'grid-cols-3' : 'grid-cols-1')}>
+          {options.map((o) => {
+            const selected = value.includes(o.value)
+            return (
+              <label
+                key={o.value}
+                className={cn(
+                  'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent',
+                  selected && 'bg-accent font-medium',
+                )}
+              >
+                <input type="checkbox" className="sr-only" checked={selected} onChange={() => toggle(o.value)} />
+                <span className={cn('grid size-4 place-items-center rounded border', selected && 'border-primary bg-primary text-primary-foreground')}>
+                  {selected && <Check className="size-3" aria-hidden="true" />}
+                </span>
+                <span>{o.label}</span>
+              </label>
+            )
+          })}
         </div>
       </div>
     </details>

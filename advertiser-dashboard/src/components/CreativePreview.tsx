@@ -30,21 +30,23 @@ export function CreativePreview({
   const hasContent = showImage || headline.trim() !== ''
 
   return (
-    <div className="ad-preview">
-      <span className="ad-preview-label">
+    <div className="space-y-2">
+      <span className="text-xs font-medium text-muted-foreground">
         Preview — {slot ? `${slot.publisherName} · ${slot.name} (${width}×${height})` : `custom size ${width}×${height}`}
       </span>
-      <div className={`ad-preview-slot ${banner ? 'ad-preview-slot--banner' : 'ad-preview-slot--rectangle'}`} style={{ width }}>
-        <div className="ad-preview-frame" style={{ aspectRatio: `${width} / ${height}` }}>
-          {!hasContent && <div className="ad-preview-placeholder">Ad space ({width}×{height})</div>}
+      <div className={banner ? 'max-w-full' : 'max-w-xs'} style={{ width }}>
+        <div className="relative max-w-full overflow-hidden rounded-md border bg-muted" style={{ aspectRatio: `${width} / ${height}` }}>
+          {!hasContent && <div className="grid h-full place-items-center text-xs text-muted-foreground">Ad space ({width}×{height})</div>}
           {hasContent && (
-            <div className="ad-preview-creative">
-              {showImage && <img src={imageUrl} alt={headline} onError={() => setImageFailed(true)} />}
-              {!showImage && headline.trim() !== '' && <div className="ad-preview-copy">{headline}</div>}
+            <div className="h-full">
+              {showImage && <img className="size-full object-cover" src={imageUrl} alt={headline} onError={() => setImageFailed(true)} />}
+              {!showImage && headline.trim() !== '' && (
+                <div className="grid h-full place-items-center bg-neutral-900 p-3 text-center text-sm font-semibold text-white">{headline}</div>
+              )}
             </div>
           )}
         </div>
-        <div className="ad-preview-caption">{banner ? 'Sponsored' : 'Advertisement'}</div>
+        <div className="mt-1 text-[11px] uppercase tracking-wider text-muted-foreground">{banner ? 'Sponsored' : 'Advertisement'}</div>
       </div>
     </div>
   )

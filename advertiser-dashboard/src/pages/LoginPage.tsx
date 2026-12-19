@@ -5,7 +5,10 @@ import { Link, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { ApiError } from '../api/client'
 import { FormField } from '../components/FormField'
-import { PulseLogo } from '../components/icons'
+import { AuthLayout } from '../components/AuthLayout'
+import { FormError } from '../components/QueryState'
+import { Button } from '@/components/ui/button'
+import { HaloInput } from '@/components/ui/halo-input'
 import { useAuth } from '../auth/AuthContext'
 
 const schema = z.object({
@@ -35,25 +38,22 @@ export function LoginPage() {
   }
 
   return (
-    <div className="auth-page">
-      <form className="auth-form" onSubmit={handleSubmit(onSubmit)}>
-        <span className="app-brand"><span className="app-brand-mark"><PulseLogo /></span>AdPulse</span>
-        <h1>Welcome back</h1>
-        <p className="auth-intro">Log in to your advertiser workspace.</p>
+    <AuthLayout title="Welcome back" intro="Log in to your AdPulse workspace.">
+      <form className="flex flex-col gap-5" onSubmit={handleSubmit(onSubmit)}>
         <FormField label="Email" error={errors.email?.message}>
-          <input type="email" {...register('email')} autoComplete="email" />
+          <HaloInput type="email" {...register('email')} autoComplete="email" />
         </FormField>
         <FormField label="Password" error={errors.password?.message}>
-          <input type="password" {...register('password')} autoComplete="current-password" />
+          <HaloInput type="password" {...register('password')} autoComplete="current-password" />
         </FormField>
-        {formError && <p className="form-error">{formError}</p>}
-        <button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Logging in…' : 'Log in'}
-        </button>
-        <p className="auth-switch">
-          No account? <Link to="/register">Register</Link>
+        {formError && <FormError>{formError}</FormError>}
+        <Button type="submit" size="lg" className="w-full" loading={isSubmitting} loadingText="Logging in…">
+          Log in
+        </Button>
+        <p className="text-center text-sm text-muted-foreground">
+          No account? <Link className="font-medium text-foreground underline-offset-4 hover:underline" to="/register">Register</Link>
         </p>
       </form>
-    </div>
+    </AuthLayout>
   )
 }

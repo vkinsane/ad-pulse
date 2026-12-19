@@ -216,8 +216,8 @@ full DTO reference if resuming this):
   confirmed equivalent to `null`/`{}` server-side, no special-casing needed.
 
 Scope still open, not started:
-- Optional stretch: embeddable vanilla-JS ad tag, traffic generator for load
-  testing serving/pacing.
+- ~~Optional stretch: embeddable vanilla-JS ad tag~~ done 2026-11-26, see
+  "JavaScript SDK" below; traffic generator for load testing serving/pacing.
 
 ## Frontend: demo publisher site built (2026-10-11)
 
@@ -377,6 +377,41 @@ npm run dev                  # publisher demo site dev server on :5174
 Backend, the advertiser dashboard, and the demo publisher site are all
 done — the original roadmap is closed. See "Optional stretch" above for
 ideas if picking this project back up.
+
+## JavaScript SDK: embeddable ad tag (2026-11-26)
+
+`adpulse-sdk/adpulse.js`: one dependency-free IIFE, no build step. A
+publisher adds `<div data-adpulse-slot="…">` plus one `<script>` tag.
+- Pull model: `GET /serve` per slot → render inside the signed
+  `/t/click` link → `GET /t/imp` beacon.
+- The impression is **viewable**, not on render: an IntersectionObserver
+  needs ≥50% of the slot on screen for 1 continuous second, the timer
+  resets on scroll-away or a hidden tab, and it fires once per slot.
+  The beacon is `fetch` with `no-cors` + `keepalive` (no preflight,
+  survives unload), with an `Image()` pixel fallback.
+- Isolation: the SDK never throws into the host page; double-include and
+  double-load are no-ops (`data-adpulse-state` guard).
+- No backend change except adding `http://localhost:5175` to the default
+  CORS origins (`/serve` is a cross-origin JSON fetch).
+- Example: `npx http-server adpulse-sdk -p 5175 -c-1` →
+  `http://localhost:5175/example/`. The demo React site still uses its own
+  `AdSlot` component.
+
+## Marketplace admin, keys and sidebar (2026-12-20)
+
+- V4 migration: `publishers.publishable_key`, `advertisers.marketplace_id` and `sdk_key`, `users.publisher_id`, plus role `MARKETPLACE_ADMIN`.
+- Act-as: `X-Act-As-Advertiser`, checked in `JwtAuthenticationFilter`. `AuthenticatedUser.advertiserScope()` refuses to fall through to platform-wide data.
+- New endpoints:
+  - `GET /api/v1/session`
+  - `GET /api/v1/marketplace/advertisers`
+  - `GET /api/v1/sdk/install`
+- `/serve` now requires `key` and takes an optional `advertiser` key. Updated to match: the SDK, the demo site, loadgen (reads the slot's key from the DB), and the seed.
+- Dashboard:
+  - sidebar layout
+  - `AdvertiserSwitcher` in the header
+  - `SdkPage` (`/sdk`) with copyable snippets
+  - switching clears the query cache and remounts the pages
+- Tests: `MarketplaceAdminIntegrationTest` (4 tests), and the serving test now covers a missing or wrong key. 13 tests pass.
 
 ## Reference
 

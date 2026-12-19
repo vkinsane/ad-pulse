@@ -1,5 +1,6 @@
 package com.adpulse.publisher.domain;
 
+import com.adpulse.common.ApiKeys;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -24,6 +25,9 @@ public class Publisher {
     @Column(nullable = false)
     private String domain;
 
+    @Column(name = "publishable_key", nullable = false, unique = true, updatable = false)
+    private String publishableKey;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -34,6 +38,7 @@ public class Publisher {
     public Publisher(String name, String domain) {
         this.name = name;
         this.domain = domain;
+        this.publishableKey = ApiKeys.newKey("pk");
     }
 
     public Long getId() {
@@ -46,6 +51,10 @@ public class Publisher {
 
     public String getDomain() {
         return domain;
+    }
+
+    public String getPublishableKey() {
+        return publishableKey;
     }
 
     public Instant getCreatedAt() {

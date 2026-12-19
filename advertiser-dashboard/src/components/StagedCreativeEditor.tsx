@@ -4,6 +4,10 @@ import { useForm } from 'react-hook-form'
 import type { CreativeRequest } from '../api/types'
 import { creativeSchema, type CreativeFormValues, type CreativeSubmitValues } from '../lib/creativeForm'
 import { CreativeFormFields } from './CreativeFormFields'
+import { DataTable, Td, Th } from './DataTable'
+import { Section } from './Page'
+import { Button } from '@/components/ui/button'
+import { HaloCard } from '@/components/ui/halo-card'
 
 /**
  * Creative editing for a campaign that doesn't have an id yet -- a creative
@@ -32,15 +36,17 @@ function StagedForm({
   })
 
   return (
-    <form className="card creative-form" onSubmit={handleSubmit(onSave)}>
-      <CreativeFormFields register={register} errors={errors} watch={watch} setValue={setValue} />
-      <div className="form-actions">
-        <button type="submit">{editing ? 'Save' : 'Add creative'}</button>
-        <button type="button" className="secondary" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </form>
+    <HaloCard interactive={false} className="mt-4" aria-label={editing ? 'Edit creative' : 'New creative'}>
+      <form className="flex flex-col gap-5" onSubmit={handleSubmit(onSave)}>
+        <CreativeFormFields register={register} errors={errors} watch={watch} setValue={setValue} />
+        <div className="flex gap-2">
+          <Button type="submit">{editing ? 'Save' : 'Add creative'}</Button>
+          <Button type="button" variant="outline" onClick={onCancel}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </HaloCard>
   )
 }
 
@@ -65,56 +71,60 @@ export function StagedCreativeEditor({ value, onChange }: { value: CreativeReque
   }
 
   return (
-    <div className="form-section">
-      <div className="section-header">
-        <h3>Creatives (optional)</h3>
-        {!adding && editingIndex === null && (
-          <button type="button" className="secondary" onClick={() => setAdding(true)}>
+    <Section
+      title="Creatives (optional)"
+      description="Staged here, saved right after the campaign is created."
+      action={
+        !adding &&
+        editingIndex === null && (
+          <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
             Add creative
-          </button>
-        )}
-      </div>
-
+          </Button>
+        )
+      }
+    >
       {value.length > 0 && (
-        <div className="table-card">
-          <table>
-            <thead>
-              <tr>
-                <th>Headline</th>
-                <th className="numeric">Size</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {value.map((creative, index) =>
-                editingIndex === index ? null : (
-                  <tr key={index}>
-                    <td>{creative.headline}</td>
-                    <td className="numeric">
-                      {creative.width}×{creative.height}
-                    </td>
-                    <td style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                      <button type="button" className="secondary" onClick={() => setEditingIndex(index)}>
+        <DataTable>
+          <thead>
+            <tr>
+              <Th>Headline</Th>
+              <Th numeric>Size</Th>
+              <Th>
+                <span className="sr-only">Actions</span>
+              </Th>
+            </tr>
+          </thead>
+          <tbody>
+            {value.map((creative, index) =>
+              editingIndex === index ? null : (
+                <tr key={index} className="border-b last:border-0">
+                  <Td className="font-medium">{creative.headline}</Td>
+                  <Td numeric>
+                    {creative.width}×{creative.height}
+                  </Td>
+                  <Td>
+                    <div className="flex justify-end gap-2">
+                      <Button variant="ghost" size="sm" onClick={() => setEditingIndex(index)}>
                         Edit
-                      </button>
-                      <button type="button" className="secondary danger" onClick={() => remove(index)}>
+                      </Button>
+                      <Button variant="destructive" size="sm" onClick={() => remove(index)}>
                         Remove
-                      </button>
-                    </td>
-                  </tr>
-                ),
-              )}
-            </tbody>
-          </table>
-        </div>
+                      </Button>
+                    </div>
+                  </Td>
+                </tr>
+              ),
+            )}
+          </tbody>
+        </DataTable>
       )}
 
       {value.length === 0 && !adding && (
-        <p className="form-hint">No creatives staged yet — add at least one here, or skip and add them from the campaign page after it's created.</p>
+        <p className="text-sm text-muted-foreground">No creatives staged yet. Add at least one here, or skip and add them from the campaign page after it's created.</p>
       )}
 
       {adding && <StagedForm editing={null} onSave={handleSave} onCancel={() => setAdding(false)} />}
       {editingIndex !== null && <StagedForm editing={value[editingIndex]} onSave={handleSave} onCancel={() => setEditingIndex(null)} />}
-    </div>
+    </Section>
   )
 }

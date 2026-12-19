@@ -1,12 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { activateCampaign, deleteCampaign, listCampaigns, pauseCampaign, resumeCampaign } from '../api/campaigns'
 import { ApiError } from '../api/client'
 import type { CampaignResponse } from '../api/types'
+import { PageHeader, Section } from '../components/Page'
 import { QueryState } from '../components/QueryState'
+import { DataTable, Td, Th } from '../components/DataTable'
 import { StatusBadge } from '../components/StatusBadge'
 import { formatMicros } from '../lib/money'
+import { Button } from '@/components/ui/button'
+import { Plus } from 'lucide-react'
 
 type CampaignAction = 'activate' | 'pause' | 'resume' | 'delete'
 
@@ -44,26 +48,27 @@ function CampaignRowActions({ campaign }: { campaign: CampaignResponse }) {
   const actionLabel = action === 'activate' ? 'Activate' : action === 'pause' ? 'Pause' : action === 'resume' ? 'Resume' : null
 
   return (
-    <div className="row-actions">
-      <Link className="table-action-button" to={`/campaigns/${campaign.id}/edit`}>
-        Edit
-      </Link>
+    <div className="flex flex-wrap items-center gap-2">
+      <Button asChild variant="ghost" size="sm">
+        <Link to={`/campaigns/${campaign.id}/edit`}>Edit</Link>
+      </Button>
       {action && actionLabel && (
-        <button type="button" onClick={() => mutation.mutate(action)} disabled={mutation.isPending}>
+        <Button variant="outline" size="sm" onClick={() => mutation.mutate(action)} disabled={mutation.isPending}>
           {mutation.isPending ? `${actionLabel}…` : actionLabel}
-        </button>
+        </Button>
       )}
       {campaign.status === 'DRAFT' && (
-        <button type="button" className="secondary danger" onClick={() => mutation.mutate('delete')} disabled={mutation.isPending}>
+        <Button variant="destructive" size="sm" onClick={() => mutation.mutate('delete')} disabled={mutation.isPending}>
           Delete
-        </button>
+        </Button>
       )}
-      {actionError && <span className="row-action-error">{actionError}</span>}
+      {actionError && <span className="text-xs text-destructive">{actionError}</span>}
     </div>
   )
 }
 
 export function CampaignsListPage() {
+  const navigate = useNavigate()
   const [page, setPage] = useState(0)
   const { data, isLoading, error } = useQuery({
     queryKey: ['campaigns', page],
@@ -72,64 +77,70 @@ export function CampaignsListPage() {
 
   return (
     <div>
-      <div className="page-header">
-        <div>
-          <p className="page-eyebrow">Manage</p>
-          <h1>Campaigns</h1>
-          <p className="page-description">Manage delivery, budgets, and lifetime spend in one place.</p>
-        </div>
-        <Link to="/campaigns/new">
-          <button type="button">New campaign</button>
-        </Link>
-      </div>
+      <PageHeader
+        eyebrow="Manage"
+        title="Campaigns"
+        description="Manage delivery, budgets, and lifetime spend in one place."
+        action={
+          <Button size="lg" onClick={() => navigate('/campaigns/new')}>
+            <Plus aria-hidden="true" />
+            New campaign
+          </Button>
+        }
+      />
 
       <QueryState isLoading={isLoading} error={error} isEmpty={data?.content.length === 0} emptyMessage="No campaigns yet.">
-        <div className="table-card">
-          <table>
+        <Section>
+          <DataTable>
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Status</th>
-                <th className="numeric">Bid</th>
-                <th className="numeric">Daily budget</th>
-                <th className="numeric">Total budget</th>
-                <th className="numeric">Spend till now</th>
-                <th>Actions</th>
+                <Th>Name</Th>
+                <Th>Status</Th>
+                <Th numeric>Bid</Th>
+                <Th numeric>Daily budget</Th>
+                <Th numeric>Total budget</Th>
+                <Th numeric>Spend till now</Th>
+                <Th>Actions</Th>
               </tr>
             </thead>
             <tbody>
               {data?.content.map((campaign) => (
-                <tr key={campaign.id}>
-                  <td>
-                    <Link to={`/campaigns/${campaign.id}`}>{campaign.name}</Link>
-                  </td>
-                  <td>
+                // Whole row opens the campaign; the name stays a real link for keyboard and middle-click.
+                <tr
+                  key={campaign.id}
+                  className="cursor-pointer border-b transition-colors last:border-0 hover:bg-muted/40"
+                  onClick={() => navigate(`/campaigns/${campaign.id}`)}
+                >
+                  <Td>
+                    <Link className="font-medium hover:underline" to={`/campaigns/${campaign.id}`}>{campaign.name}</Link>
+                  </Td>
+                  <Td>
                     <StatusBadge status={campaign.status} />
-                  </td>
-                  <td className="numeric">{formatMicros(campaign.bidMicros)}</td>
-                  <td className="numeric">{formatMicros(campaign.dailyBudgetMicros)}</td>
-                  <td className="numeric">{formatMicros(campaign.totalBudgetMicros)}</td>
-                  <td className="numeric spend-cell">{formatMicros(campaign.spendMicros)}</td>
-                  <td>
+                  </Td>
+                  <Td numeric>{formatMicros(campaign.bidMicros)}</Td>
+                  <Td numeric>{formatMicros(campaign.dailyBudgetMicros)}</Td>
+                  <Td numeric>{formatMicros(campaign.totalBudgetMicros)}</Td>
+                  <Td numeric className="font-semibold">{formatMicros(campaign.spendMicros)}</Td>
+                  <Td onClick={(event) => event.stopPropagation()} className="cursor-default">
                     <CampaignRowActions campaign={campaign} />
-                  </td>
+                  </Td>
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          </DataTable>
+        </Section>
 
         {data && data.totalPages > 1 && (
-          <div className="page-header" style={{ marginTop: 16, marginBottom: 0 }}>
-            <button type="button" className="secondary" disabled={data.first} onClick={() => setPage((p) => p - 1)}>
+          <div className="mt-4 flex items-center justify-between">
+            <Button variant="outline" size="sm" disabled={data.first} onClick={() => setPage((p) => p - 1)}>
               Previous
-            </button>
-            <span className="stat-label">
+            </Button>
+            <span className="text-sm text-muted-foreground">
               Page {data.number + 1} of {data.totalPages}
             </span>
-            <button type="button" className="secondary" disabled={data.last} onClick={() => setPage((p) => p + 1)}>
+            <Button variant="outline" size="sm" disabled={data.last} onClick={() => setPage((p) => p + 1)}>
               Next
-            </button>
+            </Button>
           </div>
         )}
       </QueryState>

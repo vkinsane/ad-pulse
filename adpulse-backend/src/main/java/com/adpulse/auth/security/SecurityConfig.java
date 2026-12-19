@@ -1,5 +1,6 @@
 package com.adpulse.auth.security;
 
+import com.adpulse.advertiser.repo.AdvertiserRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -68,7 +69,7 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(List.of(allowedOrigins.split(",")));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", JwtAuthenticationFilter.ACT_AS_HEADER));
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
@@ -84,7 +85,7 @@ public class SecurityConfig {
      * into a @Bean method, which is a fourth form of dependency injection.
      */
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService, AdvertiserRepository advertiserRepository) throws Exception {
         http
                 // LEARN [Q84]: CSRF protects cookie/session logins. We authenticate with a
                 // Bearer header the browser never attaches automatically, so CSRF is safe to
@@ -100,6 +101,9 @@ public class SecurityConfig {
                         // /serve and /t/** are called directly from a publisher's page, by an
                         // anonymous browser -- there's no user to authenticate here at all.
                         .requestMatchers("/serve", "/t/**").permitAll()
+                        // Errors are re-dispatched to /error; if that needed auth, every 400/403/404
+                        // (and the act-as filter's 403) would reach the client as a misleading 401.
+                        .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated()
                 )
                 // Without this, an anonymous (unauthenticated) request to a protected
@@ -114,7 +118,7 @@ public class SecurityConfig {
                 // username/password filter, so the JWT is turned into an Authentication first.
                 // It is created with `new` (not a @Component) so Spring Boot does not also register
                 // it a second time as a plain servlet filter outside the security chain.
-                .addFilterBefore(new JwtAuthenticationFilter(jwtService), UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(new JwtAuthenticationFilter(jwtService, advertiserRepository), UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }

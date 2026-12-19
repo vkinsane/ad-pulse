@@ -1,12 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { BarChart3, Images, Wallet } from 'lucide-react'
+import { listCreatives } from '../api/creatives'
+import { PipelineFlow } from '../components/PipelineFlow'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { activateCampaign, deleteCampaign, getCampaign, pauseCampaign, resumeCampaign } from '../api/campaigns'
 import { ApiError } from '../api/client'
-import { QueryState } from '../components/QueryState'
+import { PageHeader } from '../components/Page'
+import { FormError, QueryState } from '../components/QueryState'
+import { StatTile } from '../components/StatTile'
+import { Button } from '@/components/ui/button'
 import { StatusBadge } from '../components/StatusBadge'
 import { IconCalendarDays, IconTag, IconWallet } from '../components/icons'
-import { formatMicros } from '../lib/money'
+import { formatRupees as rupees } from '../lib/money'
 import { CreativesSection } from '../components/CreativesSection'
 import { ReportsSection } from '../components/ReportsSection'
 
@@ -21,6 +27,12 @@ export function CampaignDetailPage() {
     queryKey: ['campaign', id],
     queryFn: () => getCampaign(campaignId),
   })
+
+  const creatives = useQuery({ queryKey: ['creatives', campaignId], queryFn: () => listCreatives(campaignId) })
+
+  function scrollToId(target: string) {
+    document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   function invalidate() {
     queryClient.invalidateQueries({ queryKey: ['campaign', id] })
@@ -46,71 +58,95 @@ export function CampaignDetailPage() {
   return (
     <QueryState isLoading={isLoading} error={error}>
       {campaign && (
-        <div>
-          <div className="page-header">
-            <h1>
-              {campaign.name} <StatusBadge status={campaign.status} />
-            </h1>
-            <div className="page-header-actions">
-              <Link to={`/campaigns/${campaign.id}/edit`}>
-                <button type="button" className="secondary">
-                  Edit
-                </button>
-              </Link>
-              {campaign.status === 'DRAFT' && (
-                <button type="button" onClick={() => activate.mutate()} disabled={activate.isPending}>
-                  Activate
-                </button>
-              )}
-              {campaign.status === 'ACTIVE' && (
-                <button type="button" onClick={() => pause.mutate()} disabled={pause.isPending}>
-                  Pause
-                </button>
-              )}
-              {campaign.status === 'PAUSED' && (
-                <button type="button" onClick={() => resume.mutate()} disabled={resume.isPending}>
-                  Resume
-                </button>
-              )}
-              {campaign.status === 'DRAFT' && (
-                <button type="button" className="secondary danger" onClick={() => remove.mutate()} disabled={remove.isPending}>
-                  Delete
-                </button>
-              )}
-            </div>
+        <div className="space-y-6">
+          <PageHeader
+            eyebrow="Campaign"
+            title={
+              <span className="flex flex-wrap items-center gap-3">
+                {campaign.name} <StatusBadge status={campaign.status} />
+              </span>
+            }
+            action={
+              <div className="flex flex-wrap items-center gap-2">
+                <Button asChild variant="outline">
+                  <Link to={`/campaigns/${campaign.id}/edit`}>Edit</Link>
+                </Button>
+                {campaign.status === 'DRAFT' && (
+                  <Button variant="destructive" onClick={() => remove.mutate()} disabled={remove.isPending}>
+                    Delete
+                  </Button>
+                )}
+                {campaign.status === 'DRAFT' && (
+                  <Button onClick={() => activate.mutate()} loading={activate.isPending} loadingText="Activating…">
+                    Activate
+                  </Button>
+                )}
+                {campaign.status === 'ACTIVE' && (
+                  <Button variant="outline" onClick={() => pause.mutate()} loading={pause.isPending} loadingText="Pausing…">
+                    Pause
+                  </Button>
+                )}
+                {campaign.status === 'PAUSED' && (
+                  <Button onClick={() => resume.mutate()} loading={resume.isPending} loadingText="Resuming…">
+                    Resume
+                  </Button>
+                )}
+              </div>
+            }
+          />
+
+          {actionError && <FormError>{actionError}</FormError>}
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            {(
+              [
+                ['Bid (per click)', campaign.bidMicros, <IconTag />],
+                ['Daily budget', campaign.dailyBudgetMicros, <IconCalendarDays />],
+                ['Total budget', campaign.totalBudgetMicros, <IconWallet />],
+              ] as const
+            ).map(([label, micros, icon]) => (
+              <StatTile
+                key={label}
+                label={label}
+                value={micros / 1_000_000}
+                precision={2}
+                format={rupees}
+                icon={icon}
+                to={`/campaigns/${campaign.id}/edit`}
+                hint="Click to change"
+              />
+            ))}
           </div>
 
-          {actionError && <p className="form-error">{actionError}</p>}
-
-          <div className="card-grid" style={{ marginTop: actionError ? 16 : 0 }}>
-            <div className="stat-card">
-              <span className="stat-icon">
-                <IconTag />
-              </span>
-              <div>
-                <div className="stat-label">Bid</div>
-                <div className="stat-value">{formatMicros(campaign.bidMicros)}</div>
-              </div>
-            </div>
-            <div className="stat-card">
-              <span className="stat-icon">
-                <IconCalendarDays />
-              </span>
-              <div>
-                <div className="stat-label">Daily budget</div>
-                <div className="stat-value">{formatMicros(campaign.dailyBudgetMicros)}</div>
-              </div>
-            </div>
-            <div className="stat-card">
-              <span className="stat-icon stat-icon--money">
-                <IconWallet />
-              </span>
-              <div>
-                <div className="stat-label">Total budget</div>
-                <div className="stat-value">{formatMicros(campaign.totalBudgetMicros)}</div>
-              </div>
-            </div>
-          </div>
+          <PipelineFlow
+            chip={campaign.status === 'ACTIVE' ? 'Serving' : campaign.status.charAt(0) + campaign.status.slice(1).toLowerCase()}
+            featured={0}
+            items={[
+              {
+                title: 'Budget used',
+                stat: `${Math.min(100, Math.round((campaign.spendMicros / campaign.totalBudgetMicros) * 100))}%`,
+                description: `${rupees(campaign.spendMicros / 1_000_000)} of ${rupees(campaign.totalBudgetMicros / 1_000_000)} spent. Open to raise the budget or bid.`,
+                icon: <Wallet />,
+                accent: '#fbbf24',
+                to: `/campaigns/${campaign.id}/edit`,
+              },
+              {
+                title: 'Creatives',
+                stat: creatives.data ? `${creatives.data.length}` : undefined,
+                description: 'The ads that rotate in this campaign. Jump to add, edit or remove one.',
+                icon: <Images />,
+                accent: '#38bdf8',
+                onClick: () => scrollToId('creatives'),
+              },
+              {
+                title: 'Reports',
+                description: 'Daily spend, CTR and per-creative performance for the last 30 days.',
+                icon: <BarChart3 />,
+                accent: '#34d399',
+                onClick: () => scrollToId('reports'),
+              },
+            ]}
+          />
 
           <CreativesSection campaignId={campaign.id} />
           <ReportsSection campaignId={campaign.id} />

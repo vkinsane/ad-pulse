@@ -24,6 +24,24 @@ export interface AdvertiserResponse {
   createdAt: string
 }
 
+export type Role = 'ADMIN' | 'ADVERTISER' | 'MARKETPLACE_ADMIN'
+
+/** GET /api/v1/session. advertiser is the user's own, or the one a marketplace admin is acting as. */
+export interface SessionResponse {
+  email: string
+  role: Role
+  actingAsAdvertiser: boolean
+  advertiser: AdvertiserResponse | null
+  marketplace: { id: number; name: string; domain: string } | null
+}
+
+/** GET /api/v1/sdk/install */
+export interface InstallResponse {
+  marketplace: { id: number; name: string; domain: string; publishableKey: string } | null
+  slots: { id: number; name: string; width: number; height: number }[]
+  advertisers: { id: number; name: string; status: string; sdkKey: string }[]
+}
+
 export interface CampaignResponse {
   id: number
   advertiserId: number

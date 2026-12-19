@@ -21,11 +21,13 @@ final class AdSimulator implements Callable<ClickResult> {
     private final HttpClient client;
     private final String baseUrl;
     private final long slotId;
+    private final String publishableKey;
 
-    AdSimulator(HttpClient client, String baseUrl, long slotId) {
+    AdSimulator(HttpClient client, String baseUrl, long slotId, String publishableKey) {
         this.client = client;
         this.baseUrl = baseUrl;
         this.slotId = slotId;
+        this.publishableKey = publishableKey;
     }
 
     @Override
@@ -33,7 +35,7 @@ final class AdSimulator implements Callable<ClickResult> {
         long start = System.nanoTime();
 
         HttpRequest serveRequest = HttpRequest.newBuilder(
-                        URI.create(baseUrl + "/serve?slot=" + slotId + "&city=Pune&device=mobile"))
+                        URI.create(baseUrl + "/serve?slot=" + slotId + "&key=" + publishableKey + "&city=Pune&device=mobile"))
                 .GET()
                 .build();
         HttpResponse<String> serveResponse = client.send(serveRequest, HttpResponse.BodyHandlers.ofString());

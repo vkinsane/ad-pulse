@@ -43,6 +43,9 @@ class ServingFlowIntegrationTest {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    /** The test publisher's key; /serve rejects requests without it. */
+    private String publishableKey;
+
     @Autowired
     private UserRepository userRepository;
 
@@ -64,11 +67,17 @@ class ServingFlowIntegrationTest {
         String landingUrl = "https://example.com/landing-" + System.nanoTime();
         createCreative(advertiserToken, campaignId, landingUrl);
 
+        // The publishable key has to match the slot's site; no key or someone else's key is refused.
+        mockMvc.perform(get("/serve").param("slot", String.valueOf(slotId)).param("city", "Pune"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/serve").param("key", "pk_not_this_site").param("slot", String.valueOf(slotId)).param("city", "Pune"))
+                .andExpect(status().isForbidden());
+
         // Targeting is {"cities": ["Pune"]} -- a non-matching city gets no fill.
-        mockMvc.perform(get("/serve").param("slot", String.valueOf(slotId)).param("city", "Mumbai"))
+        mockMvc.perform(get("/serve").param("key", publishableKey).param("slot", String.valueOf(slotId)).param("city", "Mumbai"))
                 .andExpect(status().isNoContent());
 
-        String serveResponseJson = mockMvc.perform(get("/serve")
+        String serveResponseJson = mockMvc.perform(get("/serve").param("key", publishableKey)
                         .param("slot", String.valueOf(slotId))
                         .param("city", "Pune")
                         .param("device", "mobile"))
@@ -138,6 +147,7 @@ class ServingFlowIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         long publisherId = objectMapper.readTree(publisherJson).get("id").asLong();
+        publishableKey = objectMapper.readTree(publisherJson).get("publishableKey").asText();
 
         String slotBody = """
                 {"name":"homepage-banner","width":300,"height":250}

@@ -5,7 +5,10 @@ import { Link, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { ApiError } from '../api/client'
 import { FormField } from '../components/FormField'
-import { PulseLogo } from '../components/icons'
+import { AuthLayout } from '../components/AuthLayout'
+import { FormError } from '../components/QueryState'
+import { Button } from '@/components/ui/button'
+import { HaloInput } from '@/components/ui/halo-input'
 import { useAuth } from '../auth/AuthContext'
 
 // Mirrors RegisterRequest's validation exactly: @NotBlank @Email email,
@@ -38,28 +41,25 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="auth-page">
-      <form className="auth-form" onSubmit={handleSubmit(onSubmit)}>
-        <span className="app-brand"><span className="app-brand-mark"><PulseLogo /></span>AdPulse</span>
-        <h1>Create your account</h1>
-        <p className="auth-intro">Your campaigns and reporting, in one workspace.</p>
+    <AuthLayout title="Create your account" intro="Your campaigns and reporting, in one workspace.">
+      <form className="flex flex-col gap-5" onSubmit={handleSubmit(onSubmit)}>
         <FormField label="Company / Advertiser name" error={errors.advertiserName?.message}>
-          <input type="text" {...register('advertiserName')} autoComplete="organization" />
+          <HaloInput type="text" {...register('advertiserName')} autoComplete="organization" />
         </FormField>
         <FormField label="Email" error={errors.email?.message}>
-          <input type="email" {...register('email')} autoComplete="email" />
+          <HaloInput type="email" {...register('email')} autoComplete="email" />
         </FormField>
         <FormField label="Password" error={errors.password?.message}>
-          <input type="password" {...register('password')} autoComplete="new-password" />
+          <HaloInput type="password" {...register('password')} autoComplete="new-password" />
         </FormField>
-        {formError && <p className="form-error">{formError}</p>}
-        <button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Creating account…' : 'Create account'}
-        </button>
-        <p className="auth-switch">
-          Already have an account? <Link to="/login">Log in</Link>
+        {formError && <FormError>{formError}</FormError>}
+        <Button type="submit" size="lg" className="w-full" loading={isSubmitting} loadingText="Creating account…">
+          Create account
+        </Button>
+        <p className="text-center text-sm text-muted-foreground">
+          Already have an account? <Link className="font-medium text-foreground underline-offset-4 hover:underline" to="/login">Log in</Link>
         </p>
       </form>
-    </div>
+    </AuthLayout>
   )
 }

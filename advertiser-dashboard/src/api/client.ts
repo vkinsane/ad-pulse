@@ -1,5 +1,5 @@
 import type { AuthResponse, ProblemDetail } from './types'
-import { clearSession, getAccessToken, getRefreshToken, setAccessToken } from './tokenStore'
+import { authHeaders, clearSession, getRefreshToken, setAccessToken } from './tokenStore'
 
 export const BASE_URL = 'http://localhost:8080'
 
@@ -29,15 +29,9 @@ async function parseProblem(res: Response): Promise<ProblemDetail> {
 }
 
 async function rawFetch(path: string, options: RequestOptions): Promise<Response> {
-  const headers: Record<string, string> = {}
+  const headers: Record<string, string> = options.auth ? authHeaders() : {}
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json'
-  }
-  if (options.auth) {
-    const token = getAccessToken()
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`
-    }
   }
 
   return fetch(BASE_URL + path, {

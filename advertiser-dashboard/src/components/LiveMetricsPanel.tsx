@@ -1,32 +1,39 @@
 import { useLiveMetrics } from '../hooks/useLiveMetrics'
 import { formatRupees } from '../lib/money'
-import { MultiMetricChart } from './MultiMetricChart'
+import { CHART_COLORS, MultiMetricChart } from './MultiMetricChart'
+import { Section } from './Page'
+import { HaloBadge } from '@/components/ui/halo-badge'
+import { HaloProgress } from '@/components/ui/halo-progress'
 
 export function LiveMetricsPanel() {
   const { metric, history, connected } = useLiveMetrics()
 
   return (
-    <div className="card live-card">
-      <div className="section-header">
-        <div><h2>Live performance</h2><p>Fresh metrics, streamed as activity comes in.</p></div>
-        <span className={`live-status${connected ? ' connected' : ''}`}>
-          <span className="live-dot" />
+    <Section
+      id="live"
+      title="Live performance"
+      description="Fresh metrics, streamed as activity comes in."
+      action={
+        <HaloBadge variant={connected ? 'default' : 'outline'} live={connected} layout={false}>
           {connected ? 'Connected' : 'Connecting…'}
-        </span>
-      </div>
+        </HaloBadge>
+      }
+    >
       {metric ? (
         <MultiMetricChart
           labels={history.map((h) => new Date(h.at).toLocaleTimeString('en-IN', { hour12: false }))}
           series={[
-            { name: 'Active campaigns', data: history.map((h) => h.metric.campaignsWithActivity), color: '#4f46e5', format: (v) => String(Math.round(v)) },
-            { name: 'Impressions', data: history.map((h) => h.metric.impressions), color: '#0e7490', format: (v) => Math.round(v).toLocaleString('en-IN') },
-            { name: 'Clicks', data: history.map((h) => h.metric.clicks), color: '#be185d', format: (v) => Math.round(v).toLocaleString('en-IN') },
-            { name: 'Spend', data: history.map((h) => h.metric.spendMicros / 1_000_000), color: '#946009', format: (v) => formatRupees(v) },
+            { name: 'Active campaigns', data: history.map((h) => h.metric.campaignsWithActivity), color: CHART_COLORS[0], format: (v) => String(Math.round(v)) },
+            { name: 'Impressions', data: history.map((h) => h.metric.impressions), color: CHART_COLORS[1], format: (v) => Math.round(v).toLocaleString('en-IN') },
+            { name: 'Clicks', data: history.map((h) => h.metric.clicks), color: CHART_COLORS[4], format: (v) => Math.round(v).toLocaleString('en-IN') },
+            { name: 'Spend', data: history.map((h) => h.metric.spendMicros / 1_000_000), color: CHART_COLORS[2], format: (v) => formatRupees(v) },
           ]}
         />
       ) : (
-        <p className="page-loading">Waiting for the first snapshot…</p>
+        <div className="mx-auto max-w-sm py-10">
+          <HaloProgress value={null} label="Waiting for the first snapshot…" />
+        </div>
       )}
-    </div>
+    </Section>
   )
 }

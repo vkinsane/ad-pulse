@@ -44,6 +44,9 @@ public class User {
     @Column(name = "advertiser_id")
     private Long advertiserId;
 
+    @Column(name = "publisher_id")
+    private Long publisherId;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -56,6 +59,12 @@ public class User {
         this.passwordHash = passwordHash;
         this.role = role;
         this.advertiserId = advertiserId;
+    }
+
+    public static User marketplaceAdmin(String email, String passwordHash, Long publisherId) {
+        User user = new User(email, passwordHash, Role.MARKETPLACE_ADMIN, null);
+        user.publisherId = publisherId;
+        return user;
     }
 
     public Long getId() {
@@ -76,6 +85,10 @@ public class User {
 
     public Long getAdvertiserId() {
         return advertiserId;
+    }
+
+    public Long getPublisherId() {
+        return publisherId;
     }
 
     public Instant getCreatedAt() {

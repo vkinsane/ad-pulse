@@ -48,6 +48,7 @@ public final class PacingLoadTest {
                 .build();
 
         LoadTestReport.pauseLeftoverActiveCampaigns(dbUrl, dbUser, dbPassword);
+        String publishableKey = LoadTestReport.publishableKeyForSlot(dbUrl, dbUser, dbPassword, slotId);
 
         System.out.println("Setting up advertiser/campaign/creative (bid=" + bidMicros
                 + "u, dailyBudget=" + dailyBudgetMicros + "u, totalBudget=" + totalBudgetMicros + "u)...");
@@ -56,7 +57,7 @@ public final class PacingLoadTest {
 
         List<Callable<ClickResult>> tasks = new ArrayList<>(clicks);
         for (int i = 0; i < clicks; i++) {
-            tasks.add(new AdSimulator(client, baseUrl, slotId));
+            tasks.add(new AdSimulator(client, baseUrl, slotId, publishableKey));
         }
 
         ExecutorService executor = Executors.newFixedThreadPool(threads);

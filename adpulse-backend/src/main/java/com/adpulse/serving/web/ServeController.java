@@ -25,10 +25,12 @@ public class ServeController {
     @GetMapping("/serve")
     public ResponseEntity<ServeResponse> serve(
             @RequestParam("slot") Long slotId,
+            @RequestParam("key") String publishableKey,
+            @RequestParam(value = "advertiser", required = false) String advertiserKey,
             @RequestParam(required = false) String city,
             @RequestParam(required = false) String device
     ) {
-        return servingService.serve(slotId, city, device)
+        return servingService.serve(slotId, publishableKey, advertiserKey, city, device)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }

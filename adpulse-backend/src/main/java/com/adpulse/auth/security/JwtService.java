@@ -35,6 +35,7 @@ public class JwtService {
     private static final String CLAIM_EMAIL = "email";
     private static final String CLAIM_ROLE = "role";
     private static final String CLAIM_ADVERTISER_ID = "advertiserId";
+    private static final String CLAIM_PUBLISHER_ID = "publisherId";
     private static final String CLAIM_TYPE = "type";
 
     public static final String TYPE_ACCESS = "access";
@@ -73,6 +74,7 @@ public class JwtService {
                 .claim(CLAIM_EMAIL, user.email())
                 .claim(CLAIM_ROLE, user.role().name())
                 .claim(CLAIM_ADVERTISER_ID, user.advertiserId() == null ? null : String.valueOf(user.advertiserId()))
+                .claim(CLAIM_PUBLISHER_ID, user.publisherId() == null ? null : String.valueOf(user.publisherId()))
                 .claim(CLAIM_TYPE, type)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(ttl)))
@@ -106,7 +108,9 @@ public class JwtService {
         Role role = Role.valueOf(claims.get(CLAIM_ROLE, String.class));
         String advertiserIdClaim = claims.get(CLAIM_ADVERTISER_ID, String.class);
         Long advertiserId = advertiserIdClaim == null ? null : Long.parseLong(advertiserIdClaim);
+        String publisherIdClaim = claims.get(CLAIM_PUBLISHER_ID, String.class);
+        Long publisherId = publisherIdClaim == null ? null : Long.parseLong(publisherIdClaim);
 
-        return new AuthenticatedUser(userId, email, role, advertiserId);
+        return new AuthenticatedUser(userId, email, role, advertiserId, publisherId);
     }
 }

@@ -7,6 +7,7 @@ import { CampaignsListPage } from './pages/CampaignsListPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { SdkPage } from './pages/SdkPage'
 
 function App() {
   return (
@@ -21,6 +22,7 @@ function App() {
           <Route path="/campaigns/new" element={<CampaignFormPage />} />
           <Route path="/campaigns/:id" element={<CampaignDetailPage />} />
           <Route path="/campaigns/:id/edit" element={<CampaignFormPage />} />
+          <Route path="/sdk" element={<SdkPage />} />
         </Route>
       </Route>
 

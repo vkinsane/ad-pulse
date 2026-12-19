@@ -9,6 +9,11 @@ import { creativeSchema, type CreativeFormValues as FormValues, type CreativeSub
 import { CreativeFormFields } from './CreativeFormFields'
 import { QueryState } from './QueryState'
 import { StatusBadge } from './StatusBadge'
+import { DataTable, Td, Th } from './DataTable'
+import { Section } from './Page'
+import { FormError } from './QueryState'
+import { Button } from '@/components/ui/button'
+import { HaloCard } from '@/components/ui/halo-card'
 
 function CreativeForm({
   campaignId,
@@ -44,18 +49,20 @@ function CreativeForm({
   })
 
   return (
-    <form className="card creative-form" onSubmit={handleSubmit((v) => mutation.mutate(v))}>
-      <CreativeFormFields register={register} errors={errors} watch={watch} setValue={setValue} />
-      {formError && <p className="form-error">{formError}</p>}
-      <div className="form-actions">
-        <button type="submit" disabled={isSubmitting || mutation.isPending}>
-          {editing ? 'Save' : 'Add creative'}
-        </button>
-        <button type="button" className="secondary" onClick={onDone}>
-          Cancel
-        </button>
-      </div>
-    </form>
+    <HaloCard interactive={false} className="mt-4" aria-label={editing ? 'Edit creative' : 'New creative'}>
+      <form className="flex flex-col gap-5" onSubmit={handleSubmit((v) => mutation.mutate(v))}>
+        <CreativeFormFields register={register} errors={errors} watch={watch} setValue={setValue} />
+        {formError && <FormError>{formError}</FormError>}
+        <div className="flex gap-2">
+          <Button type="submit" loading={isSubmitting || mutation.isPending} loadingText="Saving…">
+            {editing ? 'Save' : 'Add creative'}
+          </Button>
+          <Button type="button" variant="outline" onClick={onDone}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </HaloCard>
   )
 }
 
@@ -77,56 +84,70 @@ export function CreativesSection({ campaignId }: { campaignId: number }) {
   const editingCreative = creatives?.find((c) => c.id === editingId) ?? null
 
   return (
-    <div className="section">
-      <div className="section-header">
-        <h2>Creatives</h2>
-        {!adding && !editingId && (
-          <button type="button" onClick={() => setAdding(true)}>
+    <Section
+      id="creatives"
+      title="Creatives"
+      description="Ads in this campaign. Each one serves in slots of exactly its size."
+      action={
+        !adding && !editingId && (
+          <Button size="sm" onClick={() => setAdding(true)}>
             Add creative
-          </button>
-        )}
-      </div>
-
+          </Button>
+        )
+      }
+    >
       <QueryState isLoading={isLoading} error={error} isEmpty={!adding && creatives?.length === 0} emptyMessage="No creatives yet.">
-        <div className="table-card">
-          <table>
+        {creatives && creatives.length > 0 && (
+          <DataTable>
             <thead>
               <tr>
-                <th>Headline</th>
-                <th>Size</th>
-                <th>Status</th>
-                <th></th>
+                <Th>Headline</Th>
+                <Th>Size</Th>
+                <Th>Status</Th>
+                <Th>
+                  <span className="sr-only">Actions</span>
+                </Th>
               </tr>
             </thead>
             <tbody>
-              {creatives?.map((creative) =>
+              {creatives.map((creative) =>
                 editingId === creative.id ? null : (
-                  <tr key={creative.id}>
-                    <td>{creative.headline}</td>
-                    <td className="numeric">
+                  <tr
+                    key={creative.id}
+                    className="cursor-pointer border-b transition-colors last:border-0 hover:bg-muted/40"
+                    title="Click to edit"
+                    onClick={() => {
+                      setAdding(false)
+                      setEditingId(creative.id)
+                    }}
+                  >
+                    <Td className="font-medium">{creative.headline}</Td>
+                    <Td className="tabular-nums">
                       {creative.width}×{creative.height}
-                    </td>
-                    <td>
+                    </Td>
+                    <Td>
                       <StatusBadge status={creative.status} />
-                    </td>
-                    <td style={{ display: 'flex', gap: 8 }}>
-                      <button type="button" className="secondary" onClick={() => setEditingId(creative.id)}>
-                        Edit
-                      </button>
-                      <button type="button" className="secondary danger" onClick={() => remove.mutate(creative.id)} disabled={remove.isPending}>
-                        Delete
-                      </button>
-                    </td>
+                    </Td>
+                    <Td onClick={(event) => event.stopPropagation()} className="cursor-default">
+                      <div className="flex justify-end gap-2">
+                        <Button variant="ghost" size="sm" onClick={() => setEditingId(creative.id)}>
+                          Edit
+                        </Button>
+                        <Button variant="destructive" size="sm" onClick={() => remove.mutate(creative.id)} disabled={remove.isPending}>
+                          Delete
+                        </Button>
+                      </div>
+                    </Td>
                   </tr>
                 ),
               )}
             </tbody>
-          </table>
-        </div>
+          </DataTable>
+        )}
       </QueryState>
 
       {adding && <CreativeForm campaignId={campaignId} editing={null} onDone={() => setAdding(false)} />}
       {editingCreative && <CreativeForm campaignId={campaignId} editing={editingCreative} onDone={() => setEditingId(null)} />}
-    </div>
+    </Section>
   )
 }

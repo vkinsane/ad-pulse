@@ -5,6 +5,8 @@ import { listInventorySlots } from '../api/inventory'
 import type { CreativeFormValues } from '../lib/creativeForm'
 import { CreativePreview } from './CreativePreview'
 import { FormField } from './FormField'
+import { Select } from './Select'
+import { HaloInput } from '@/components/ui/halo-input'
 
 /** The field markup shared by the live (CreativesSection) and staged (StagedCreativeEditor) creative forms. */
 export function CreativeFormFields({
@@ -39,16 +41,14 @@ export function CreativeFormFields({
   return (
     <>
       <FormField label="Ad space (inventory)">
-        <select value={selectedSlot} onChange={(e) => pickSlot(e.target.value)}>
-          <option value="">Custom size — pick a slot to fill its dimensions</option>
-          {slots?.map((slot) => (
-            <option key={slot.id} value={slot.id}>
-              {slot.publisherName} · {slot.name} ({slot.width}×{slot.height})
-            </option>
-          ))}
-        </select>
+        <Select
+          value={String(selectedSlot)}
+          onChange={pickSlot}
+          placeholder="Custom size — pick a slot to fill its dimensions"
+          options={(slots ?? []).map((slot) => ({ value: String(slot.id), label: `${slot.publisherName} · ${slot.name} (${slot.width}×${slot.height})` }))}
+        />
       </FormField>
-      <p className="form-hint">
+      <p className="-mt-2 text-xs text-muted-foreground">
         {matching.length > 0
           ? `This creative (${width}×${height}) will be eligible to serve in: ${matching.map((s) => `${s.publisherName} / ${s.name}`).join(', ')}.`
           : slots
@@ -56,20 +56,20 @@ export function CreativeFormFields({
             : 'Loading ad spaces…'}
       </p>
       <FormField label="Headline" error={errors.headline?.message}>
-        <input type="text" {...register('headline')} />
+        <HaloInput type="text" {...register('headline')} />
       </FormField>
       <FormField label="Image URL" error={errors.imageUrl?.message}>
-        <input type="text" {...register('imageUrl')} />
+        <HaloInput type="text" {...register('imageUrl')} />
       </FormField>
       <FormField label="Click URL (landing page)" error={errors.clickUrl?.message}>
-        <input type="text" {...register('clickUrl')} />
+        <HaloInput type="text" {...register('clickUrl')} />
       </FormField>
-      <div className="form-grid-2">
+      <div className="grid grid-cols-2 gap-4">
         <FormField label="Width" error={errors.width?.message}>
-          <input type="number" {...register('width')} />
+          <HaloInput type="number" {...register('width')} />
         </FormField>
         <FormField label="Height" error={errors.height?.message}>
-          <input type="number" {...register('height')} />
+          <HaloInput type="number" {...register('height')} />
         </FormField>
       </div>
       <CreativePreview headline={watch('headline') ?? ''} imageUrl={watch('imageUrl') ?? ''} width={width} height={height} slot={previewSlot} />

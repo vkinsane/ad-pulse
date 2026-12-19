@@ -34,10 +34,11 @@ public class CampaignService {
     }
 
     public Page<Campaign> list(AuthenticatedUser principal, Pageable pageable) {
-        if (principal.isAdmin()) {
+        Long advertiserScope = principal.advertiserScope();
+        if (advertiserScope == null) {
             return campaignRepository.findAll(pageable);
         }
-        return campaignRepository.findAllByAdvertiserId(principal.advertiserId(), pageable);
+        return campaignRepository.findAllByAdvertiserId(advertiserScope, pageable);
     }
 
     public Campaign get(AuthenticatedUser principal, Long id) {

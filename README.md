@@ -166,6 +166,9 @@ npm install && npm run dev
 # 4. Demo publisher site — http://localhost:5174
 cd demo-publisher-site
 npm install && npm run dev
+
+# 5. JavaScript SDK example — http://localhost:5175/example/
+npx http-server adpulse-sdk -p 5175 -c-1
 ```
 
 Money is always an integer of **micros** end to end
@@ -181,6 +184,7 @@ adpulse-backend/     Spring Boot API, package-per-feature
 
 advertiser-dashboard/   React app — campaign management + live/reports UI
 demo-publisher-site/    React app — a fake publisher page exercising /serve
+adpulse-sdk/            Vanilla-JS ad tag: one <script>, viewable impressions
 
 tools/loadgen/        Standalone Java CLI, load-tests the pacing strategies
 docker-compose.yml    Local Postgres for dev

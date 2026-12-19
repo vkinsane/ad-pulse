@@ -39,7 +39,7 @@ public class LiveMetricsRegistry {
      */
     public SseEmitter subscribe(AuthenticatedUser principal) {
         SseEmitter emitter = new SseEmitter(TimeUnit.MINUTES.toMillis(30));
-        Long advertiserScope = principal.isAdmin() ? null : principal.advertiserId();
+        Long advertiserScope = principal.advertiserScope();
 
         if (advertiserScope == null) {
             platformEmitters.add(emitter);

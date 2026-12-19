@@ -41,6 +41,9 @@ class PacingIntegrationTest {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    /** The test publisher's key; /serve rejects requests without it. */
+    private String publishableKey;
+
     @Autowired
     private UserRepository userRepository;
 
@@ -95,7 +98,7 @@ class PacingIntegrationTest {
                         .content(creativeBody))
                 .andExpect(status().isCreated());
 
-        String serveJson = mockMvc.perform(get("/serve").param("slot", String.valueOf(slotId)))
+        String serveJson = mockMvc.perform(get("/serve").param("key", publishableKey).param("slot", String.valueOf(slotId)))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         String clickUrl = objectMapper.readTree(serveJson).get("clickUrl").asText();
@@ -118,7 +121,7 @@ class PacingIntegrationTest {
 
         // The campaign is EXHAUSTED now, so it's no longer ACTIVE -- the serving
         // query filters on status, so this slot stops getting filled immediately.
-        mockMvc.perform(get("/serve").param("slot", String.valueOf(slotId)))
+        mockMvc.perform(get("/serve").param("key", publishableKey).param("slot", String.valueOf(slotId)))
                 .andExpect(status().isNoContent());
     }
 
@@ -151,6 +154,7 @@ class PacingIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         long publisherId = objectMapper.readTree(publisherJson).get("id").asLong();
+        publishableKey = objectMapper.readTree(publisherJson).get("publishableKey").asText();
 
         String slotBody = """
                 {"name":"homepage-banner","width":300,"height":250}

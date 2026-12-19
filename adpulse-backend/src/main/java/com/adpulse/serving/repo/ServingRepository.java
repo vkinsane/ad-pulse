@@ -24,7 +24,11 @@ public class ServingRepository {
                    cre.id AS creative_id, cre.headline, cre.image_url, cre.click_url
             FROM campaigns camp
             JOIN creatives cre ON cre.campaign_id = camp.id
+            JOIN advertisers adv ON adv.id = camp.advertiser_id
             WHERE camp.status = 'ACTIVE'
+              -- a marketplace's own advertisers only run on that marketplace; self-serve ones run anywhere
+              AND (adv.marketplace_id IS NULL OR adv.marketplace_id = ?)
+              AND (?::bigint IS NULL OR camp.advertiser_id = ?)
               AND camp.start_at <= ?
               AND camp.end_at >= ?
               AND cre.status = 'ACTIVE'
@@ -39,7 +43,7 @@ public class ServingRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    public List<Candidate> findCandidates(int width, int height, Instant now) {
+    public List<Candidate> findCandidates(int width, int height, Long publisherId, Long onlyAdvertiserId, Instant now) {
         Timestamp nowTimestamp = Timestamp.from(now);
         return jdbcTemplate.query(
                 FIND_CANDIDATES_SQL,
@@ -52,7 +56,7 @@ public class ServingRepository {
                         rs.getString("image_url"),
                         rs.getString("click_url")
                 ),
-                nowTimestamp, nowTimestamp, width, height
+                publisherId, onlyAdvertiserId, onlyAdvertiserId, nowTimestamp, nowTimestamp, width, height
         );
     }
 

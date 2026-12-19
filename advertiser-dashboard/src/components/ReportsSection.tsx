@@ -3,6 +3,8 @@ import { creativeMetrics, dailySeries } from '../api/reports'
 import { QueryState } from './QueryState'
 import { SpendChart } from './SpendChart'
 import { formatMicros } from '../lib/money'
+import { DataTable, Td, Th } from './DataTable'
+import { Section } from './Page'
 
 function isoDate(d: Date): string {
   return d.toISOString().slice(0, 10)
@@ -25,43 +27,39 @@ export function ReportsSection({ campaignId }: { campaignId: number }) {
   })
 
   return (
-    <div className="section">
-      <div className="section-header">
-        <h2>Reports (last 30 days)</h2>
-      </div>
-      <QueryState isLoading={dailyLoading} error={dailyError} isEmpty={daily?.length === 0} emptyMessage="No activity yet in this range.">
-        <div className="card">
+    <div className="grid gap-6 lg:grid-cols-5">
+      <Section id="reports" title="Spend and CTR" description="Last 30 days." className="lg:col-span-3">
+        <QueryState isLoading={dailyLoading} error={dailyError} isEmpty={daily?.length === 0} emptyMessage="No activity yet in this range.">
           <SpendChart data={daily ?? []} />
-        </div>
-      </QueryState>
+        </QueryState>
+      </Section>
 
-      <h3 style={{ marginTop: 28, marginBottom: 12 }}>CTR by creative</h3>
-      <QueryState isLoading={creativeLoading} error={creativeError} isEmpty={byCreative?.length === 0} emptyMessage="No creative activity yet.">
-        <div className="table-card">
-          <table>
+      <Section title="CTR by creative" description="Lifetime, per creative." className="lg:col-span-2">
+        <QueryState isLoading={creativeLoading} error={creativeError} isEmpty={byCreative?.length === 0} emptyMessage="No creative activity yet.">
+          <DataTable>
             <thead>
               <tr>
-                <th>Creative</th>
-                <th className="numeric">Impressions</th>
-                <th className="numeric">Clicks</th>
-                <th className="numeric">Spend</th>
-                <th className="numeric">CTR</th>
+                <Th>Creative</Th>
+                <Th numeric>Imps</Th>
+                <Th numeric>Clicks</Th>
+                <Th numeric>Spend</Th>
+                <Th numeric>CTR</Th>
               </tr>
             </thead>
             <tbody>
               {byCreative?.map((c) => (
-                <tr key={c.creativeId}>
-                  <td>{c.headline}</td>
-                  <td className="numeric">{c.impressions}</td>
-                  <td className="numeric">{c.clicks}</td>
-                  <td className="numeric">{formatMicros(c.spendMicros)}</td>
-                  <td className="numeric">{c.ctrPercent}%</td>
+                <tr key={c.creativeId} className="border-b last:border-0">
+                  <Td className="font-medium">{c.headline}</Td>
+                  <Td numeric>{c.impressions}</Td>
+                  <Td numeric>{c.clicks}</Td>
+                  <Td numeric>{formatMicros(c.spendMicros)}</Td>
+                  <Td numeric>{c.ctrPercent}%</Td>
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
-      </QueryState>
+          </DataTable>
+        </QueryState>
+      </Section>
     </div>
   )
 }

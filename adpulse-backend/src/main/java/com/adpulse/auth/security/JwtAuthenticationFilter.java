@@ -1,5 +1,6 @@
 package com.adpulse.auth.security;
 
+import com.adpulse.advertiser.repo.AdvertiserRepository;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -13,6 +14,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -31,11 +33,15 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String BEARER_PREFIX = "Bearer ";
+    /** Marketplace admins send this to work as one of their marketplace's advertisers. */
+    public static final String ACT_AS_HEADER = "X-Act-As-Advertiser";
 
     private final JwtService jwtService;
+    private final AdvertiserRepository advertiserRepository;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(JwtService jwtService, AdvertiserRepository advertiserRepository) {
         this.jwtService = jwtService;
+        this.advertiserRepository = advertiserRepository;
     }
 
     @Override
@@ -50,7 +56,22 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = header.substring(BEARER_PREFIX.length());
             try {
                 AuthenticatedUser user = jwtService.parse(token, JwtService.TYPE_ACCESS);
-                List<GrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_" + user.role().name()));
+                List<GrantedAuthority> authorities = new ArrayList<>(List.of(new SimpleGrantedAuthority("ROLE_" + user.role().name())));
+                String actAs = request.getHeader(ACT_AS_HEADER);
+                // Only marketplace admins can act as someone; anyone else's header is ignored, not trusted.
+                if (user.isMarketplaceAdmin() && actAs != null && !actAs.isBlank()) {
+                    Long advertiserId = parseId(actAs);
+                    if (advertiserId == null || !advertiserRepository.existsByIdAndMarketplaceId(advertiserId, user.publisherId())) {
+                        SecurityContextHolder.clearContext();
+                        // Written directly: sendError would re-dispatch to /error and lose the 403.
+                        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                        response.setContentType("application/problem+json");
+                        response.getWriter().write("{\"status\":403,\"title\":\"Forbidden\",\"detail\":\"Advertiser is not in your marketplace\"}");
+                        return;
+                    }
+                    user = user.actingAs(advertiserId);
+                    authorities.add(new SimpleGrantedAuthority("ROLE_ADVERTISER"));
+                }
                 var authentication = new UsernamePasswordAuthenticationToken(user, null, authorities);
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             } catch (JwtException | IllegalArgumentException ex) {
@@ -60,5 +81,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private static Long parseId(String value) {
+        try {
+            return Long.parseLong(value.trim());
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 }

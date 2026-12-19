@@ -1,8 +1,13 @@
 package com.adpulse.serving.service;
 
+import com.adpulse.advertiser.domain.Advertiser;
+import com.adpulse.advertiser.repo.AdvertiserRepository;
+import com.adpulse.common.ForbiddenException;
 import com.adpulse.common.NotFoundException;
 import com.adpulse.publisher.domain.AdSlot;
+import com.adpulse.publisher.domain.Publisher;
 import com.adpulse.publisher.repo.AdSlotRepository;
+import com.adpulse.publisher.repo.PublisherRepository;
 import com.adpulse.serving.domain.ServeContext;
 import com.adpulse.serving.domain.TargetingEvaluator;
 import com.adpulse.serving.repo.Candidate;
@@ -22,27 +27,50 @@ import java.util.UUID;
 public class ServingService {
 
     private final AdSlotRepository adSlotRepository;
+    private final PublisherRepository publisherRepository;
+    private final AdvertiserRepository advertiserRepository;
     private final ServingRepository servingRepository;
     private final TrackingTokenService trackingTokenService;
 
     public ServingService(
             AdSlotRepository adSlotRepository,
+            PublisherRepository publisherRepository,
+            AdvertiserRepository advertiserRepository,
             ServingRepository servingRepository,
             TrackingTokenService trackingTokenService
     ) {
         this.adSlotRepository = adSlotRepository;
+        this.publisherRepository = publisherRepository;
+        this.advertiserRepository = advertiserRepository;
         this.servingRepository = servingRepository;
         this.trackingTokenService = trackingTokenService;
     }
 
     /** Empty means no eligible, matching campaign was found -- a normal "no fill," not an error. */
-    public Optional<ServeResponse> serve(Long slotId, String city, String device) {
+    /**
+     * publishableKey must belong to the slot's publisher, so one site can't pull (and get billed
+     * impressions against) another site's slots. advertiserKey, when given, pins the slot to that
+     * advertiser's campaigns, e.g. a brand page on a marketplace, and must belong to the same marketplace.
+     */
+    public Optional<ServeResponse> serve(Long slotId, String publishableKey, String advertiserKey, String city, String device) {
         AdSlot slot = adSlotRepository.findById(slotId)
                 .orElseThrow(() -> new NotFoundException("Ad slot " + slotId + " not found"));
+        Publisher publisher = publisherRepository.findById(slot.getPublisherId())
+                .orElseThrow(() -> new NotFoundException("Ad slot " + slotId + " not found"));
+        if (!publisher.getPublishableKey().equals(publishableKey)) {
+            throw new ForbiddenException("Publishable key does not match this slot's site");
+        }
+        Long onlyAdvertiserId = null;
+        if (advertiserKey != null && !advertiserKey.isBlank()) {
+            Advertiser advertiser = advertiserRepository.findBySdkKey(advertiserKey)
+                    .filter(a -> publisher.getId().equals(a.getMarketplaceId()))
+                    .orElseThrow(() -> new ForbiddenException("Advertiser key is not valid for this site"));
+            onlyAdvertiserId = advertiser.getId();
+        }
 
         ServeContext context = new ServeContext(city, device, LocalTime.now().getHour());
 
-        return servingRepository.findCandidates(slot.getWidth(), slot.getHeight(), Instant.now())
+        return servingRepository.findCandidates(slot.getWidth(), slot.getHeight(), publisher.getId(), onlyAdvertiserId, Instant.now())
                 .stream()
                 .filter(candidate -> TargetingEvaluator.matchesAll(candidate.targeting(), context))
                 // Highest bid wins. A real eCPM rank (bid x predicted CTR) is a later refinement --

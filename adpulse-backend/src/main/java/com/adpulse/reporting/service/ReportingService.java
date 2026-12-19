@@ -34,12 +34,12 @@ public class ReportingService {
     }
 
     public List<DailyMetric> overviewDailySeries(AuthenticatedUser principal, LocalDate from, LocalDate to) {
-        Long advertiserScope = principal.isAdmin() ? null : principal.advertiserId();
+        Long advertiserScope = principal.advertiserScope();
         return reportingRepository.overviewDailySeries(advertiserScope, from, to);
     }
 
     public OverviewMetric overview(AuthenticatedUser principal) {
-        Long advertiserScope = principal.isAdmin() ? null : principal.advertiserId();
+        Long advertiserScope = principal.advertiserScope();
         return reportingRepository.overview(advertiserScope);
     }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { BASE_URL } from '../api/client'
-import { getAccessToken } from '../api/tokenStore'
+import { authHeaders } from '../api/tokenStore'
 import type { LiveMetric } from '../api/types'
 
 const HISTORY_LIMIT = 60
@@ -23,9 +23,8 @@ export function useLiveMetrics() {
     let cancelled = false
 
     async function connectOnce() {
-      const token = getAccessToken()
       const res = await fetch(BASE_URL + '/api/v1/stream/metrics', {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        headers: authHeaders(),
         signal: controller.signal,
       })
       if (!res.ok || !res.body) {

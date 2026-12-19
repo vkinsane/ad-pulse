@@ -1,5 +1,8 @@
 export const API_BASE = 'http://localhost:8080'
 
+// The Daily Pulse's publishable key. tools/seed sets this fixed dev value; override with VITE_ADPULSE_KEY.
+export const PUBLISHABLE_KEY: string = import.meta.env.VITE_ADPULSE_KEY ?? 'pk_test_dailypulse'
+
 // Matches com.adpulse.serving.web.ServeResponse exactly.
 export interface ServeResponse {
   creativeId: number
@@ -20,7 +23,7 @@ export interface ServeResponse {
  */
 export async function serve(slotId: number, city: string, device: string): Promise<ServeResponse | null> {
   try {
-    const res = await fetch(`${API_BASE}/serve?slot=${slotId}&city=${encodeURIComponent(city)}&device=${encodeURIComponent(device)}`)
+    const res = await fetch(`${API_BASE}/serve?slot=${slotId}&key=${encodeURIComponent(PUBLISHABLE_KEY)}&city=${encodeURIComponent(city)}&device=${encodeURIComponent(device)}`)
     if (res.status === 204) {
       return null
     }

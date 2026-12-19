@@ -37,6 +37,21 @@ final class LoadTestReport {
         }
     }
 
+    /** /serve requires the slot's site key; read it straight from the DB rather than adding a CLI flag. */
+    static String publishableKeyForSlot(String dbUrl, String dbUser, String dbPassword, long slotId) throws Exception {
+        try (Connection conn = DriverManager.getConnection(dbUrl, dbUser, dbPassword);
+             var ps = conn.prepareStatement(
+                     "SELECT p.publishable_key FROM ad_slots s JOIN publishers p ON p.id = s.publisher_id WHERE s.id = ?")) {
+            ps.setLong(1, slotId);
+            try (var rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    throw new IllegalArgumentException("Ad slot " + slotId + " not found");
+                }
+                return rs.getString(1);
+            }
+        }
+    }
+
     /**
      * Under the in-memory pacer, charges only reach campaign_spend_daily on
      * the next scheduled flush -- so this can't just read once right after

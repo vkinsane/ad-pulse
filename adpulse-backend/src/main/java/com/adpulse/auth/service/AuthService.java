@@ -109,6 +109,6 @@ public class AuthService {
     }
 
     private AuthenticatedUser toAuthenticatedUser(User user) {
-        return new AuthenticatedUser(user.getId(), user.getEmail(), user.getRole(), user.getAdvertiserId());
+        return new AuthenticatedUser(user.getId(), user.getEmail(), user.getRole(), user.getAdvertiserId(), user.getPublisherId());
     }
 }
