@@ -71,7 +71,7 @@ node tools/seed/seed-demo-data.mjs [--reset]           # 3 demo advertisers + ~4
 - The original roadmap is complete: backend, both frontends, the SSE live feed, and pacing load-test numbers in `adpulse-backend/README.md`.
 - The **JS SDK** (`adpulse-sdk/`) is verified end to end. It needs `data-key`; see "Keys" above.
 - **Marketplace admin:** sidebar layout, an advertiser switcher in the header, and the **SDK & keys** page (`/sdk`). Demo logins are in `tools/seed/README.md`; the marketplace admin is `meera.kapoor@dailypulse.test`.
-- Last checkpoint: commit `b9a5967` on `feature/marketplace-sdk-dashboard` (pushed 2026-12-22). Commit only when the user asks.
+- Last checkpoint: commit `a0f78cb` on `feature/marketplace-sdk-dashboard` (pushed 2026-12-22). Commit only when the user asks.
 - **Advertiser onboarding:** `POST /api/v1/marketplace/advertisers` (`MARKETPLACE_ADMIN` only; the marketplace id comes from the token). The body is a name plus an optional login email and password. Names are unique per marketplace, ignoring case. In the dashboard, `OnboardAdvertiserForm` appears in three places: the SDK & keys "Add advertiser" button, the switcher's "Add advertiser" item, and the first-run screen of a marketplace with no advertisers. It switches straight to the new advertiser.
 - **Managing advertisers:** every SDK & keys row has a "Manage" button that opens `ManageAdvertiserPanel`:
   - **Login:** `PUT .../advertisers/{id}/login` creates the advertiser's login or resets its email and password.
