@@ -72,6 +72,16 @@ public class MarketplaceController {
         return marketplaceService.setLogin(principal, id, request);
     }
 
+    @PutMapping("/api/v1/marketplace/slots/{id}/floor")
+    @PreAuthorize("hasRole('MARKETPLACE_ADMIN')")
+    public InstallResponse.Slot setFloor(
+            @AuthenticationPrincipal AuthenticatedUser principal,
+            @PathVariable Long id,
+            @Valid @RequestBody SlotFloorRequest request
+    ) {
+        return marketplaceService.setFloor(principal, id, request.floorCpcMicros());
+    }
+
     @GetMapping("/api/v1/sdk/install")
     @PreAuthorize("hasAnyRole('ADVERTISER', 'MARKETPLACE_ADMIN')")
     public InstallResponse install(@AuthenticationPrincipal AuthenticatedUser principal) {

@@ -85,7 +85,7 @@ public class ServingService {
 
         ServeContext context = new ServeContext(city, device, LocalTime.now().getHour());
 
-        Optional<ServeResponse> result = servingRepository.findCandidates(slot.getWidth(), slot.getHeight(), publisher.getId(), onlyAdvertiserId, Instant.now())
+        Optional<ServeResponse> result = servingRepository.findCandidates(slot.getWidth(), slot.getHeight(), publisher.getId(), onlyAdvertiserId, slot.getFloorCpcMicros(), Instant.now())
                 .stream()
                 .filter(candidate -> !excludeCreativeIds.contains(candidate.creativeId()))
                 .filter(candidate -> TargetingEvaluator.matchesAll(candidate.targeting(), context))

@@ -16,6 +16,7 @@ import com.adpulse.marketplace.web.OnboardAdvertiserRequest;
 import com.adpulse.marketplace.web.InstallResponse;
 import com.adpulse.marketplace.web.SessionResponse;
 import com.adpulse.publisher.domain.Publisher;
+import com.adpulse.publisher.domain.AdSlot;
 import com.adpulse.publisher.repo.AdSlotRepository;
 import com.adpulse.publisher.repo.PublisherRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -133,6 +134,20 @@ public class MarketplaceService {
         return new AdvertiserLoginResponse(advertiser.getId(), email);
     }
 
+    /**
+     * Sets the minimum CPC bid for one of the marketplace's own slots. Takes effect on the next /serve:
+     * candidates are filtered in SQL, so nothing is cached to invalidate.
+     */
+    @Transactional
+    public InstallResponse.Slot setFloor(AuthenticatedUser principal, Long slotId, long floorCpcMicros) {
+        AdSlot slot = adSlotRepository.findById(slotId)
+                .filter(s -> s.getPublisherId().equals(principal.publisherId()))
+                // 404 for another site's slot too: don't confirm that the id exists.
+                .orElseThrow(() -> new NotFoundException("Slot " + slotId + " not found"));
+        slot.setFloorCpcMicros(floorCpcMicros);
+        return new InstallResponse.Slot(slot.getId(), slot.getName(), slot.getWidth(), slot.getHeight(), slot.getFloorCpcMicros());
+    }
+
     /** 404, not 403, for another marketplace's advertiser: don't confirm that the id exists. */
     private Advertiser ownAdvertiser(AuthenticatedUser principal, Long advertiserId) {
         if (!advertiserRepository.existsByIdAndMarketplaceId(advertiserId, principal.publisherId())) {
@@ -160,7 +175,7 @@ public class MarketplaceService {
         Publisher publisher = marketplaceId == null ? null : publisherRepository.findById(marketplaceId).orElse(null);
         List<InstallResponse.Slot> slots = publisher == null ? List.of() : adSlotRepository.findAllByPublisherId(publisher.getId()).stream()
                 .sorted(Comparator.comparing(slot -> slot.getId()))
-                .map(slot -> new InstallResponse.Slot(slot.getId(), slot.getName(), slot.getWidth(), slot.getHeight()))
+                .map(slot -> new InstallResponse.Slot(slot.getId(), slot.getName(), slot.getWidth(), slot.getHeight(), slot.getFloorCpcMicros()))
                 .toList();
         Map<Long, String> logins = userRepository.findAllByAdvertiserIdIn(advertisers.stream().map(Advertiser::getId).toList())
                 .stream()

@@ -31,6 +31,8 @@ public class ServingRepository {
               -- a marketplace's own advertisers only run on that marketplace; self-serve ones run anywhere
               AND (adv.marketplace_id IS NULL OR adv.marketplace_id = ?)
               AND (?::bigint IS NULL OR camp.advertiser_id = ?)
+              -- the slot's floor price: a bid below it can't buy this placement (0 = no floor)
+              AND camp.bid_micros >= ?
               AND camp.start_at <= ?
               AND camp.end_at >= ?
               AND cre.status = 'ACTIVE'
@@ -45,7 +47,7 @@ public class ServingRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    public List<Candidate> findCandidates(int width, int height, Long publisherId, Long onlyAdvertiserId, Instant now) {
+    public List<Candidate> findCandidates(int width, int height, Long publisherId, Long onlyAdvertiserId, long floorMicros, Instant now) {
         Timestamp nowTimestamp = Timestamp.from(now);
         return jdbcTemplate.query(
                 FIND_CANDIDATES_SQL,
@@ -58,7 +60,7 @@ public class ServingRepository {
                         rs.getString("image_url"),
                         rs.getString("click_url")
                 ),
-                publisherId, onlyAdvertiserId, onlyAdvertiserId, nowTimestamp, nowTimestamp, width, height
+                publisherId, onlyAdvertiserId, onlyAdvertiserId, floorMicros, nowTimestamp, nowTimestamp, width, height
         );
     }
 

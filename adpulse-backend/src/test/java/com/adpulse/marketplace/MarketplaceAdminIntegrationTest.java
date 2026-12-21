@@ -537,6 +537,53 @@ class MarketplaceAdminIntegrationTest {
         assertThat(fill.size()).isEqualTo(adSlotRepository.findAllByPublisherId(marketplace.getId()).size());
     }
 
+    @Test
+    void floorPriceKeepsLowBidsOffTheSlot() throws Exception {
+        AdSlot premium = adSlotRepository.save(new AdSlot(marketplace.getId(), "premium", 333, 111));
+        insertActiveCampaign(ownAdvertiser, 2_000_000, "cheap"); // ₹2 bid
+        var pinned = get("/serve")
+                .param("slot", String.valueOf(premium.getId()))
+                .param("key", marketplace.getPublishableKey())
+                .param("advertiser", ownAdvertiser.getSdkKey());
+        mockMvc.perform(pinned).andExpect(status().isOk());
+
+        // ₹3 floor: the ₹2 bid no longer qualifies.
+        mockMvc.perform(put("/api/v1/marketplace/slots/{id}/floor", premium.getId())
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"floorCpcMicros\":3000000}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.floorCpcMicros").value(3_000_000));
+        mockMvc.perform(pinned).andExpect(status().isNoContent());
+
+        // Exactly at the floor qualifies.
+        mockMvc.perform(put("/api/v1/marketplace/slots/{id}/floor", premium.getId())
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"floorCpcMicros\":2000000}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(pinned).andExpect(status().isOk());
+
+        // Bad values and other sites' slots are refused.
+        mockMvc.perform(put("/api/v1/marketplace/slots/{id}/floor", premium.getId())
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"floorCpcMicros\":-1}"))
+                .andExpect(status().isBadRequest());
+        Publisher elsewhere = publisherRepository.save(new Publisher("Floor Elsewhere " + System.nanoTime(), "floor.example"));
+        AdSlot otherSiteSlot = adSlotRepository.save(new AdSlot(elsewhere.getId(), "theirs", 333, 111));
+        mockMvc.perform(put("/api/v1/marketplace/slots/{id}/floor", otherSiteSlot.getId())
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"floorCpcMicros\":1}"))
+                .andExpect(status().isNotFound());
+        assertThat(adSlotRepository.findById(otherSiteSlot.getId()).orElseThrow().getFloorCpcMicros()).isZero();
+
+        // The install view shows the floor.
+        mockMvc.perform(get("/api/v1/sdk/install").header("Authorization", "Bearer " + adminToken))
+                .andExpect(jsonPath("$.slots[?(@.name == 'premium')].floorCpcMicros").value(2_000_000));
+    }
+
     /** Writes delivery rows directly: serving can't put a self-serve advertiser on a chosen slot on demand. */
     private void recordDelivery(Advertiser advertiser, AdSlot slot, int impressions, int clicks, long costMicros) {
         jdbcTemplate.update("""

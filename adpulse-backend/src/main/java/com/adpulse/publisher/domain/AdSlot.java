@@ -30,6 +30,9 @@ public class AdSlot {
     @Column(nullable = false)
     private int height;
 
+    @Column(name = "floor_cpc_micros", nullable = false)
+    private long floorCpcMicros;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -62,6 +65,17 @@ public class AdSlot {
 
     public int getHeight() {
         return height;
+    }
+
+    public long getFloorCpcMicros() {
+        return floorCpcMicros;
+    }
+
+    public void setFloorCpcMicros(long floorCpcMicros) {
+        if (floorCpcMicros < 0) {
+            throw new IllegalArgumentException("Floor price can't be negative");
+        }
+        this.floorCpcMicros = floorCpcMicros;
     }
 
     public Instant getCreatedAt() {

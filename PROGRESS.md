@@ -480,6 +480,11 @@ Driven by TODOS.md ("keep roasting the site and make it simpler"). Each round wa
   - **Seed:** history clicks now pick a slot the same way their impressions do.
   - **Local DB:** the ~49k existing synthetic clicks were attributed by the seed's own rule (728×90 → slot 2, 300×250 → slot 3) with a one-off SQL, at the user's choice.
   - **Dashboard:** `PlacementsSection` (share bar, Best CTR among slots with ≥100 impressions) on the Dashboard and Campaign detail.
+- **Marketplace floor price (V8):**
+  - **Backend:** `ad_slots.floor_cpc_micros` plus `AND camp.bid_micros >= ?` in the candidate SQL. `PUT /api/v1/marketplace/slots/{id}/floor` is validated 0 to ₹1,000, and returns 404 for slots of other sites.
+  - **Dashboard:** `SlotFloorEditor` is an inline rupee input in the SDK & keys slots table. Parsing is in `lib/floor.ts` (blank = no floor). Saving updates the install cache and invalidates the marketplace report.
+  - **Verified in the browser:** typing ₹5000 shows "At most ₹1000". A ₹50 floor on in-feed-card (bids are ₹0.75 to ₹6) made `/serve?slot=4` return 204 while slot 3 still returned 200. Clearing it brought back 200.
+  - **Gotcha:** the test helper `insertActiveCampaign` always makes 333×111 creatives, so test slots must be that size.
 - **SDK 1.1.0: page de-dup and native format:**
   - **De-dup:** requests are serialised through one promise queue so each can send `exclude=` the creatives already served on the page. Parallel requests would race and pick the same top bid. Each request has a 5 s AbortController deadline so a hung one can't stall the queue. Fixed-size slots go first and native last, because native fits anything.
   - **Native:** `data-adpulse-format="native"` renders a card (image, Sponsored label, headline, "Learn more") that inherits the host's font and colour, and hides itself (`display:none`) on no fill.
@@ -494,7 +499,7 @@ Driven by TODOS.md ("keep roasting the site and make it simpler"). Each round wa
   - **Bug found while verifying:** `/serve?exclude=1,,2` (or a trailing comma, or an empty value) returned a 500, because Spring binds the empty items as nulls and `Set.copyOf` throws on null. Nulls are now dropped; covered by a test.
   - **Gotcha:** "Unresolved compilation problems" in surefire means the IDE's Eclipse compiler wrote into `target/` mid-build. Run `./mvnw clean test`.
 - **Gotcha:** `./mvnw -q compile` once reported success while `SecurityConfig` still called the old filter constructor, because the incremental build didn't recompile it. Use `clean compile` after changing a constructor.
-- **Tests:** backend 26 (9 new), dashboard 56 (20 new).
+- **Tests:** backend 27 (10 new), dashboard 58 (22 new).
 
 ## Reference
 

@@ -8,7 +8,7 @@ public record InstallResponse(Marketplace marketplace, List<Slot> slots, List<Ad
     public record Marketplace(Long id, String name, String domain, String publishableKey) {
     }
 
-    public record Slot(Long id, String name, int width, int height) {
+    public record Slot(Long id, String name, int width, int height, long floorCpcMicros) {
     }
 
     /** {@code loginEmail} null = nobody signs in as this advertiser; the admin runs it via act-as. */

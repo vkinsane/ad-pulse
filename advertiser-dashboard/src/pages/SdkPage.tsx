@@ -16,6 +16,7 @@ import { PageHeader, Section } from '../components/Page'
 import { QueryState } from '../components/QueryState'
 import { cn } from '@/lib/utils'
 import { ArtInstall } from '../components/LoopArt'
+import { SlotFloorEditor } from '../components/SlotFloorEditor'
 import { OnboardAdvertiserForm } from '../components/OnboardAdvertiserForm'
 import { ManageAdvertiserPanel } from '../components/ManageAdvertiserPanel'
 
@@ -122,7 +123,11 @@ export function SdkPage() {
                 <Section
                   id="slots"
                   title="2. Place ad slots"
-                  description="Put a slot where the ad should appear. The SDK fills it and counts the impression once it's actually seen."
+                  description={
+                    isMarketplaceAdmin
+                      ? "Put a slot where the ad should appear. The SDK fills it and counts the impression once it's actually seen. A floor CPC keeps bids below it off that slot; expect its fill rate to drop."
+                      : "Put a slot where the ad should appear. The SDK fills it and counts the impression once it's actually seen."
+                  }
                 >
                   {data.slots.length === 0 ? (
                     <p className="text-sm text-muted-foreground">This marketplace has no ad slots yet.</p>
@@ -132,6 +137,7 @@ export function SdkPage() {
                         <tr>
                           <Th>Slot</Th>
                           <Th>Size</Th>
+                          {isMarketplaceAdmin && <Th>Floor CPC</Th>}
                           <Th>Snippet</Th>
                         </tr>
                       </thead>
@@ -144,6 +150,11 @@ export function SdkPage() {
                             <Td className="tabular-nums whitespace-nowrap">
                               {slot.width}×{slot.height}
                             </Td>
+                            {isMarketplaceAdmin && (
+                              <Td className="whitespace-nowrap">
+                                <SlotFloorEditor slot={slot} />
+                              </Td>
+                            )}
                             <Td className="w-full">
                               <CodeBlock code={slotDiv(slot)} />
                             </Td>

@@ -38,7 +38,8 @@ export interface SessionResponse {
 /** GET /api/v1/sdk/install */
 export interface InstallResponse {
   marketplace: { id: number; name: string; domain: string; publishableKey: string } | null
-  slots: { id: number; name: string; width: number; height: number }[]
+  /** floorCpcMicros 0 = no floor: any bid can win the slot. */
+  slots: { id: number; name: string; width: number; height: number; floorCpcMicros: number }[]
   /** loginEmail null = nobody signs in as this advertiser; the admin runs it via act-as. */
   advertisers: { id: number; name: string; status: AdvertiserResponse['status']; sdkKey: string; loginEmail: string | null }[]
 }
