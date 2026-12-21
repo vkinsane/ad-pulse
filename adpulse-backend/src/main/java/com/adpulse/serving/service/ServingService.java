@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.time.LocalTime;
 import java.util.Comparator;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -53,6 +54,17 @@ public class ServingService {
      * advertiser's campaigns, e.g. a brand page on a marketplace, and must belong to the same marketplace.
      */
     public Optional<ServeResponse> serve(Long slotId, String publishableKey, String advertiserKey, String city, String device) {
+        return serve(slotId, publishableKey, advertiserKey, city, device, Set.of());
+    }
+
+    /**
+     * LEARN: page-level de-duplication. Each slot is its own auction, so two slots of the same
+     * size on one page would both pick the same highest bidder. The page passes the creatives it
+     * already shows; they drop out and the next-best bid wins instead.
+     */
+    public Optional<ServeResponse> serve(
+            Long slotId, String publishableKey, String advertiserKey, String city, String device, Set<Long> excludeCreativeIds
+    ) {
         AdSlot slot = adSlotRepository.findById(slotId)
                 .orElseThrow(() -> new NotFoundException("Ad slot " + slotId + " not found"));
         Publisher publisher = publisherRepository.findById(slot.getPublisherId())
@@ -72,6 +84,7 @@ public class ServingService {
 
         return servingRepository.findCandidates(slot.getWidth(), slot.getHeight(), publisher.getId(), onlyAdvertiserId, Instant.now())
                 .stream()
+                .filter(candidate -> !excludeCreativeIds.contains(candidate.creativeId()))
                 .filter(candidate -> TargetingEvaluator.matchesAll(candidate.targeting(), context))
                 // Highest bid wins. A real eCPM rank (bid x predicted CTR) is a later refinement --
                 // there's no CTR model yet to predict with.

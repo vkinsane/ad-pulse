@@ -39,7 +39,8 @@ export interface SessionResponse {
 export interface InstallResponse {
   marketplace: { id: number; name: string; domain: string; publishableKey: string } | null
   slots: { id: number; name: string; width: number; height: number }[]
-  advertisers: { id: number; name: string; status: string; sdkKey: string }[]
+  /** loginEmail null = nobody signs in as this advertiser; the admin runs it via act-as. */
+  advertisers: { id: number; name: string; status: AdvertiserResponse['status']; sdkKey: string; loginEmail: string | null }[]
 }
 
 export interface CampaignResponse {
@@ -118,6 +119,19 @@ export interface DailyMetric {
   clicks: number
   spendMicros: number
   cumulativeSpendMicros: number
+  ctrPercent: number
+}
+
+/** One ad slot's delivery. slotId null = older clicks that can't be tied to a slot. */
+export interface PlacementMetric {
+  slotId: number | null
+  slotName: string | null
+  width: number | null
+  height: number | null
+  siteName: string | null
+  impressions: number
+  clicks: number
+  spendMicros: number
   ctrPercent: number
 }
 

@@ -1,6 +1,7 @@
 package com.adpulse.auth.security;
 
 import com.adpulse.advertiser.repo.AdvertiserRepository;
+import com.adpulse.auth.repo.UserRepository;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -38,10 +39,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final AdvertiserRepository advertiserRepository;
+    private final UserRepository userRepository;
 
-    public JwtAuthenticationFilter(JwtService jwtService, AdvertiserRepository advertiserRepository) {
+    public JwtAuthenticationFilter(JwtService jwtService, AdvertiserRepository advertiserRepository, UserRepository userRepository) {
         this.jwtService = jwtService;
         this.advertiserRepository = advertiserRepository;
+        this.userRepository = userRepository;
     }
 
     @Override
@@ -56,6 +59,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = header.substring(BEARER_PREFIX.length());
             try {
                 AuthenticatedUser user = jwtService.parse(token, JwtService.TYPE_ACCESS);
+                // LEARN: checking only at refresh would leave a reset user signed in for up to the
+                // access token's 15 minutes. One primary-key read per authenticated call closes that gap;
+                // the hot public paths (/serve, /t/**) send no token and never pay for it.
+                Integer currentVersion = userRepository.findTokenVersionById(user.userId()).orElse(null);
+                if (currentVersion == null || currentVersion != user.tokenVersion()) {
+                    throw new JwtException("Token predates a credential change");
+                }
                 List<GrantedAuthority> authorities = new ArrayList<>(List.of(new SimpleGrantedAuthority("ROLE_" + user.role().name())));
                 String actAs = request.getHeader(ACT_AS_HEADER);
                 // Only marketplace admins can act as someone; anyone else's header is ignored, not trusted.

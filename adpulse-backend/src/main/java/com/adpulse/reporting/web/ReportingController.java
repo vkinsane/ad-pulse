@@ -4,6 +4,7 @@ import com.adpulse.auth.security.AuthenticatedUser;
 import com.adpulse.reporting.domain.CreativeMetric;
 import com.adpulse.reporting.domain.DailyMetric;
 import com.adpulse.reporting.domain.OverviewMetric;
+import com.adpulse.reporting.domain.PlacementMetric;
 import com.adpulse.reporting.service.ReportingService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -48,6 +49,17 @@ public class ReportingController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to
     ) {
         return reportingService.overviewDailySeries(principal, from, to);
+    }
+
+    /** Per ad slot: which placements deliver and convert. campaignId optional (omit for the whole account). */
+    @GetMapping("/placements")
+    public List<PlacementMetric> byPlacement(
+            @AuthenticationPrincipal AuthenticatedUser principal,
+            @RequestParam(required = false) Long campaignId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to
+    ) {
+        return reportingService.byPlacement(principal, campaignId, from, to);
     }
 
     @GetMapping("/overview")

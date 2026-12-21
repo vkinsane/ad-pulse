@@ -11,6 +11,7 @@ public record InstallResponse(Marketplace marketplace, List<Slot> slots, List<Ad
     public record Slot(Long id, String name, int width, int height) {
     }
 
-    public record AdvertiserKey(Long id, String name, String status, String sdkKey) {
+    /** {@code loginEmail} null = nobody signs in as this advertiser; the admin runs it via act-as. */
+    public record AdvertiserKey(Long id, String name, String status, String sdkKey, String loginEmail) {
     }
 }

@@ -21,9 +21,11 @@ export interface ServeResponse {
  * Returns null on a 204 (no eligible campaign) or any failure -- a real
  * publisher page shouldn't break because an ad didn't fill.
  */
-export async function serve(slotId: number, city: string, device: string): Promise<ServeResponse | null> {
+export async function serve(slotId: number, city: string, device: string, exclude: number[] = []): Promise<ServeResponse | null> {
   try {
-    const res = await fetch(`${API_BASE}/serve?slot=${slotId}&key=${encodeURIComponent(PUBLISHABLE_KEY)}&city=${encodeURIComponent(city)}&device=${encodeURIComponent(device)}`)
+    // exclude: creatives already on this page, so a same-size slot picks a different ad.
+    const skip = exclude.length ? `&exclude=${exclude.join(',')}` : ''
+    const res = await fetch(`${API_BASE}/serve?slot=${slotId}&key=${encodeURIComponent(PUBLISHABLE_KEY)}&city=${encodeURIComponent(city)}&device=${encodeURIComponent(device)}${skip}`)
     if (res.status === 204) {
       return null
     }

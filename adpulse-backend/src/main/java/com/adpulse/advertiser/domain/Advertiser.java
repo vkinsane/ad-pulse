@@ -42,8 +42,14 @@ public class Advertiser {
     }
 
     public Advertiser(String name, AdvertiserStatus status) {
+        this(name, status, null);
+    }
+
+    /** {@code marketplaceId} null = self-serve (runs anywhere); set = serves only on that marketplace's slots. */
+    public Advertiser(String name, AdvertiserStatus status, Long marketplaceId) {
         this.name = name;
         this.status = status;
+        this.marketplaceId = marketplaceId;
         this.sdkKey = ApiKeys.newKey("ak");
     }
 

@@ -12,5 +12,7 @@ public interface AdvertiserRepository extends JpaRepository<Advertiser, Long> {
 
     List<Advertiser> findAllByMarketplaceIdOrderByNameAsc(Long marketplaceId);
 
+    boolean existsByMarketplaceIdAndNameIgnoreCase(Long marketplaceId, String name);
+
     Optional<Advertiser> findBySdkKey(String sdkKey);
 }

@@ -107,7 +107,8 @@ export function StagedCreativeEditor({ value, onChange }: { value: CreativeReque
                       <Button variant="ghost" size="sm" onClick={() => setEditingIndex(index)}>
                         Edit
                       </Button>
-                      <Button variant="destructive" size="sm" onClick={() => remove(index)}>
+                      {/* Not saved yet, so nothing is lost: one click, no confirm. */}
+                      <Button variant="ghost" size="sm" onClick={() => remove(index)}>
                         Remove
                       </Button>
                     </div>

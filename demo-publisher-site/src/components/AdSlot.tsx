@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { API_BASE, serve, type ServeResponse } from '../api'
+import { trackServed } from '../lib/pageAds'
 
 /** No real geo-IP/UA sniffing here (out of scope for a demo) -- a real
  * publisher page would get these server-side or from the device itself. */
-function demoCity(): string {
+export function demoCity(): string {
   return 'Pune'
 }
-function demoDevice(): string {
+export function demoDevice(): string {
   return window.innerWidth < 768 ? 'mobile' : 'desktop'
 }
 
@@ -14,7 +15,9 @@ export function AdSlot({ slotId, width, height, label, fallbackImageUrl }: { slo
   const [creative, setCreative] = useState<ServeResponse | null>(null)
   const [status, setStatus] = useState<'loading' | 'filled' | 'empty'>('loading')
   const [impressionFired, setImpressionFired] = useState(false)
-  const [imageStatus, setImageStatus] = useState<'creative' | 'fallback' | 'unavailable'>('creative')
+  // 'composed': the creative's image loaded but its shape is far from the slot's (a square
+  // photo in a 728x90 banner), so it's laid out beside the headline instead of shrunk to fit.
+  const [imageStatus, setImageStatus] = useState<'creative' | 'composed' | 'fallback' | 'unavailable'>('creative')
   // React 18 StrictMode double-invokes effects in dev -- and /serve mints a
   // fresh token/requestId on every call, so a naive effect would fire two
   // genuinely different impressions (no dedupe collision, since dedupe
@@ -27,7 +30,9 @@ export function AdSlot({ slotId, width, height, label, fallbackImageUrl }: { slo
     }
     fetched.current = true
 
-    serve(slotId, demoCity(), demoDevice()).then((response) => {
+    const request = serve(slotId, demoCity(), demoDevice())
+    trackServed(slotId, request.then((response) => response?.creativeId ?? null))
+    request.then((response) => {
       if (!response) {
         setStatus('empty')
         return
@@ -51,7 +56,7 @@ export function AdSlot({ slotId, width, height, label, fallbackImageUrl }: { slo
   return (
     <div className={`ad-slot ${width > height * 3 ? 'ad-slot--banner' : 'ad-slot--rectangle'}`} style={{ width }}>
       <div className="ad-slot-frame" style={{ aspectRatio: `${width} / ${height}` }}>
-      {status === 'loading' && <div className="ad-slot-placeholder">Loading ad…</div>}
+      {status === 'loading' && <div className="ad-slot-placeholder is-loading" role="status" aria-label="Loading ad" />}
 
       {status === 'empty' && (
         <div className="ad-slot-placeholder">
@@ -64,11 +69,16 @@ export function AdSlot({ slotId, width, height, label, fallbackImageUrl }: { slo
           {/* Failed demo URLs get local photography. The served headline,
               click token, and impression beacon still belong to the real ad. */}
           {imageStatus !== 'unavailable' && <img
-            src={imageStatus === 'creative' ? creative.imageUrl : fallbackImageUrl}
-            alt={imageStatus === 'creative' ? creative.headline : ''}
+            src={imageStatus === 'fallback' ? fallbackImageUrl : creative.imageUrl}
+            alt={imageStatus === 'fallback' ? '' : creative.headline}
             width={width}
             height={height}
-            onError={() => setImageStatus((current) => current === 'creative' ? 'fallback' : 'unavailable')}
+            onLoad={(event) => {
+              const img = event.currentTarget
+              const ratio = img.naturalWidth / img.naturalHeight / (width / height)
+              if (imageStatus === 'creative' && (ratio < 0.5 || ratio > 2)) setImageStatus('composed')
+            }}
+            onError={() => setImageStatus((current) => current === 'fallback' ? 'unavailable' : 'fallback')}
           />}
           {imageStatus !== 'creative' && <div className="ad-slot-copy">
             <span className="ad-slot-headline">{creative.headline}</span>

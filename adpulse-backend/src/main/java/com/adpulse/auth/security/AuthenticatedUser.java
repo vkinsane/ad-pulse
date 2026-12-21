@@ -19,11 +19,13 @@ public record AuthenticatedUser(
         Role role,
         Long advertiserId,
         Long publisherId,
-        boolean actingAsAdvertiser
+        boolean actingAsAdvertiser,
+        /* The user's token_version when the token was issued; see JwtAuthenticationFilter. */
+        int tokenVersion
 ) {
 
     public AuthenticatedUser(Long userId, String email, Role role, Long advertiserId, Long publisherId) {
-        this(userId, email, role, advertiserId, publisherId, false);
+        this(userId, email, role, advertiserId, publisherId, false, 0);
     }
 
     public boolean isAdmin() {
@@ -35,7 +37,7 @@ public record AuthenticatedUser(
     }
 
     public AuthenticatedUser actingAs(Long advertiserId) {
-        return new AuthenticatedUser(userId, email, role, advertiserId, publisherId, true);
+        return new AuthenticatedUser(userId, email, role, advertiserId, publisherId, true, tokenVersion);
     }
 
     /**

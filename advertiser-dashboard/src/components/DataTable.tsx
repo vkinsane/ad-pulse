@@ -1,10 +1,14 @@
 import type { ComponentProps } from 'react'
 import { cn } from '@/lib/utils'
 
-/** Plain, scrollable table styled with the shadcn tokens. */
+/**
+ * Plain, scrollable table styled with the shadcn tokens. The wrapper is
+ * `relative` so absolutely positioned children (sr-only header labels) stay
+ * inside the scroll box; otherwise they escape it and widen the whole page.
+ */
 export function DataTable({ className, ...props }: ComponentProps<'table'>) {
   return (
-    <div className="-mx-2 overflow-x-auto">
+    <div className="relative -mx-2 overflow-x-auto">
       <table className={cn('w-full border-collapse text-sm', className)} {...props} />
     </div>
   )

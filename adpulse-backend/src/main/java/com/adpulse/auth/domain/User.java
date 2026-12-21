@@ -47,6 +47,9 @@ public class User {
     @Column(name = "publisher_id")
     private Long publisherId;
 
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -65,6 +68,21 @@ public class User {
         User user = new User(email, passwordHash, Role.MARKETPLACE_ADMIN, null);
         user.publisherId = publisherId;
         return user;
+    }
+
+    /**
+     * A marketplace admin resetting an advertiser's login. LEARN: JWTs are stateless, so
+     * nothing server-side "holds" a session to delete. Bumping the version instead makes every
+     * token issued before now fail the version check: signed out everywhere, no denylist needed.
+     */
+    public void changeCredentials(String email, String passwordHash) {
+        this.email = email;
+        this.passwordHash = passwordHash;
+        this.tokenVersion++;
+    }
+
+    public int getTokenVersion() {
+        return tokenVersion;
     }
 
     public Long getId() {

@@ -1,4 +1,5 @@
 import type { AuthResponse, ProblemDetail } from './types'
+import { loginUrl } from '../lib/next'
 import { authHeaders, clearSession, getRefreshToken, setAccessToken } from './tokenStore'
 
 export const BASE_URL = 'http://localhost:8080'
@@ -72,7 +73,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = { auth
       res = await rawFetch(path, options)
     } else {
       clearSession()
-      window.location.href = '/login'
+      window.location.href = loginUrl(window.location.pathname + window.location.search, true)
       throw new ApiError(401, { detail: 'Session expired' })
     }
   }

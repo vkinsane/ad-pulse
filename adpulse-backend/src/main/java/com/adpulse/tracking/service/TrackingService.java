@@ -89,7 +89,7 @@ public class TrackingService {
             // reflects whether pacing actually allowed the charge, so SUM(cost_micros)
             // here stays reconciled with campaign_spend_daily even when a click lands
             // right as the budget runs out.
-            writeRepository.insertClick(claims.requestId(), claims.campaignId(), claims.creativeId(), now, costMicros);
+            writeRepository.insertClick(claims.requestId(), claims.campaignId(), claims.creativeId(), claims.slotId(), now, costMicros);
         }
 
         return creative.getClickUrl();

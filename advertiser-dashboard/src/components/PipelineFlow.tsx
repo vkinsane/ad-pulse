@@ -18,7 +18,7 @@ export interface FlowItem {
   accent: string
   /** Optional headline number shown above the description. */
   stat?: ReactNode
-  /** Route to open, or an action to run, when the card is clicked. */
+  /** Route to open, or an action to run, when the card is clicked. Neither = a plain, non-interactive card. */
   to?: string
   onClick?: () => void
 }
@@ -49,54 +49,37 @@ export function PipelineFlow({ chip, items, featured }: { chip: string; items: F
         @media (prefers-reduced-motion: reduce) { .adp-pulse-${id} { animation: none; stroke-dasharray: none; opacity: .35; } }
       `}</style>
 
-      <svg viewBox="0 0 900 150" className="hidden h-auto w-full overflow-visible md:block" fill="none" aria-hidden="true">
-        {DECOR.map((d) => (
-          <path key={d} d={d} stroke="var(--border)" strokeWidth="1" />
-        ))}
-        {[
-          [20, 14],
-          [880, 110],
-          [60, 96],
-          [840, 96],
-        ].map(([cx, cy]) => (
-          <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="2.5" fill="var(--muted-foreground)" opacity=".6" />
-        ))}
+      {/* Fixed height whatever the width: the traces stretch sideways (preserveAspectRatio="none",
+          non-scaling strokes) so they stay on the three card centres, and the chip is HTML so its
+          label never distorts. At full width the old scaled SVG grew to ~220px of pure decoration. */}
+      <div className="relative hidden h-24 md:block" aria-hidden="true">
+        <svg viewBox="0 0 900 150" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" fill="none">
+          {DECOR.map((d) => (
+            <path key={d} d={d} stroke="var(--border)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          ))}
+          {TRACES.map((d, i) => (
+            <g key={d}>
+              <path d={d} stroke="var(--border)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+              <path
+                d={d}
+                pathLength={100}
+                className={`adp-pulse-${id}`}
+                stroke={items[i]?.accent ?? '#fff'}
+                strokeWidth="2"
+                strokeLinecap="round"
+                vectorEffect="non-scaling-stroke"
+                style={{ animationDelay: `${i * 0.6}s`, filter: `drop-shadow(0 0 4px ${items[i]?.accent ?? '#fff'})` }}
+              />
+            </g>
+          ))}
+        </svg>
+        {/* Chip spans x 330-570 and y 8-72 of the 900x150 trace space. */}
+        <div className="absolute top-[5.3%] left-[36.67%] grid h-[42.7%] w-[26.67%] place-items-center truncate rounded-xl border border-[#4a4a4a] bg-gradient-to-b from-[#4b4b4b] to-[#262626] px-3 font-heading text-lg font-bold text-[#fafafa]">
+          <span className="truncate">{chip}</span>
+        </div>
+      </div>
 
-        {TRACES.map((d, i) => (
-          <g key={d}>
-            <path d={d} stroke="var(--border)" strokeWidth="1.5" />
-            <path
-              d={d}
-              pathLength={100}
-              className={`adp-pulse-${id}`}
-              stroke={items[i]?.accent ?? '#fff'}
-              strokeWidth="2"
-              strokeLinecap="round"
-              style={{ animationDelay: `${i * 0.6}s`, filter: `drop-shadow(0 0 4px ${items[i]?.accent ?? '#fff'})` }}
-            />
-          </g>
-        ))}
-
-        {/* The chip: body, pins, label. */}
-        {[0, 1, 2, 3, 4, 5].map((n) => (
-          <g key={n}>
-            <rect x={378 + n * 26} y="2" width="14" height="8" rx="1.5" fill="#3a3a3a" />
-            <rect x={378 + n * 26} y="70" width="14" height="8" rx="1.5" fill="#3a3a3a" />
-          </g>
-        ))}
-        <rect x="330" y="8" width="240" height="64" rx="12" fill="url(#adp-chip)" stroke="#4a4a4a" />
-        <defs>
-          <linearGradient id="adp-chip" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#4b4b4b" />
-            <stop offset="100%" stopColor="#262626" />
-          </linearGradient>
-        </defs>
-        <text x="450" y="47" textAnchor="middle" fill="#fafafa" fontSize="22" fontWeight="700" style={{ fontFamily: 'var(--font-heading)' }}>
-          {chip.length > 20 ? `${chip.slice(0, 19)}…` : chip}
-        </text>
-      </svg>
-
-      <motion.div className="grid gap-4 md:grid-cols-3" variants={stagger} initial="hidden" animate="visible">
+      <motion.div className="grid gap-3 md:grid-cols-3 md:gap-4" variants={stagger} initial="hidden" animate="visible">
         {items.map((item, i) => (
           <motion.div key={item.title} variants={fadeUp}>
             <FlowCard item={item} featured={featured === i} />
@@ -110,22 +93,28 @@ export function PipelineFlow({ chip, items, featured }: { chip: string; items: F
 function FlowCard({ item, featured }: { item: FlowItem; featured: boolean }) {
   const body = (
     <>
-      <span className="block h-8 [&_svg]:size-8" style={{ color: item.accent }}>
+      {/* Phones get a compact row (icon beside the title, no description) so the cards don't push real content off-screen. */}
+      <span className="hidden h-8 md:block [&_svg]:size-8" style={{ color: item.accent }}>
         {item.icon}
       </span>
-      <span className="mt-6 flex items-start justify-between gap-2">
-        <span className="font-heading text-xl font-bold">{item.title}</span>
-        <ArrowUpRight
+      <span className="flex items-start justify-between gap-2 md:mt-6">
+        <span className="flex items-center gap-2.5 font-heading text-lg font-bold md:text-xl">
+          <span className="md:hidden [&_svg]:size-5" style={{ color: item.accent }}>
+            {item.icon}
+          </span>
+          {item.title}
+        </span>
+        {(item.to || item.onClick) && <ArrowUpRight
           aria-hidden="true"
           className="mt-1 size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground"
-        />
+        />}
       </span>
-      {item.stat != null && <span className="mt-2 block font-heading text-2xl font-bold tabular-nums">{item.stat}</span>}
-      <span className="mt-2 block text-sm leading-relaxed text-muted-foreground">{item.description}</span>
+      {item.stat != null && <span className="mt-1 block font-heading text-xl font-bold tabular-nums md:mt-2 md:text-2xl">{item.stat}</span>}
+      <span className="mt-2 hidden text-sm leading-relaxed text-muted-foreground md:block">{item.description}</span>
     </>
   )
   const className = cn(
-    'group flex h-full flex-col justify-start rounded-2xl border bg-card p-6 text-left transition-all duration-200 hover:-translate-y-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+    'group flex h-full flex-col justify-start rounded-2xl border bg-card p-4 text-left md:p-6 transition-all duration-200 hover:-translate-y-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
   )
   const style = {
     '--accent-glow': item.accent,
@@ -134,6 +123,13 @@ function FlowCard({ item, featured }: { item: FlowItem; featured: boolean }) {
   } as CSSProperties
   const hover = 'hover:border-[var(--accent-glow)] hover:shadow-[0_0_40px_-14px_var(--accent-glow)]'
 
+  if (!item.to && !item.onClick) {
+    return (
+      <div className={cn(className, 'hover:translate-y-0')} style={style}>
+        {body}
+      </div>
+    )
+  }
   return item.to ? (
     <Link to={item.to} className={cn(className, hover)} style={style}>
       {body}

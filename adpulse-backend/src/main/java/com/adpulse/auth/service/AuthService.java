@@ -96,6 +96,10 @@ public class AuthService {
         // Re-load from the DB in case the user/advertiser was deleted or suspended since the token was issued.
         User user = userRepository.findById(parsed.userId())
                 .orElseThrow(() -> new BadCredentialsException("Invalid or expired refresh token"));
+        // Credentials changed since this token was issued (e.g. an admin reset the password).
+        if (parsed.tokenVersion() != user.getTokenVersion()) {
+            throw new BadCredentialsException("Invalid or expired refresh token");
+        }
 
         String newAccessToken = jwtService.generateAccessToken(toAuthenticatedUser(user));
         return new AuthResponse(newAccessToken, refreshToken, "Bearer", jwtService.accessTokenTtlSeconds());
@@ -109,6 +113,7 @@ public class AuthService {
     }
 
     private AuthenticatedUser toAuthenticatedUser(User user) {
-        return new AuthenticatedUser(user.getId(), user.getEmail(), user.getRole(), user.getAdvertiserId(), user.getPublisherId());
+        return new AuthenticatedUser(user.getId(), user.getEmail(), user.getRole(), user.getAdvertiserId(),
+                user.getPublisherId(), false, user.getTokenVersion());
     }
 }

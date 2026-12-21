@@ -26,6 +26,8 @@ public class ServingRepository {
             JOIN creatives cre ON cre.campaign_id = camp.id
             JOIN advertisers adv ON adv.id = camp.advertiser_id
             WHERE camp.status = 'ACTIVE'
+              -- suspending an advertiser stops every one of its campaigns at once, without touching them
+              AND adv.status = 'ACTIVE'
               -- a marketplace's own advertisers only run on that marketplace; self-serve ones run anywhere
               AND (adv.marketplace_id IS NULL OR adv.marketplace_id = ?)
               AND (?::bigint IS NULL OR camp.advertiser_id = ?)

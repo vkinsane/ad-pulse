@@ -281,8 +281,10 @@ function sqlFor(c, campaignId, creativeIds) {
       )
       if (clicks > 0) {
         out.push(
-          `INSERT INTO clicks (request_id, campaign_id, creative_id, clicked_at, cost_micros)
-           SELECT gen_random_uuid(), ${campaignId}, ${creativeIds[i]}, ${ts}, ${bidMicros} FROM generate_series(1, ${clicks});`,
+          // Same slot pick as the impressions above, so per-placement reports have clicks to show.
+          `INSERT INTO clicks (request_id, campaign_id, creative_id, slot_id, clicked_at, cost_micros)
+           SELECT gen_random_uuid(), ${campaignId}, ${creativeIds[i]}, (${slotArr})[1 + floor(random() * ${slots.length})::int], ${ts}, ${bidMicros}
+           FROM generate_series(1, ${clicks});`,
         )
       }
       dayImps += impressions
@@ -390,7 +392,12 @@ if (sql.length > 1) {
       WHERE id IN (SELECT advertiser_id FROM users WHERE email IN (${emails}));
     INSERT INTO users (email, password_hash, role, publisher_id)
       VALUES ('${MARKETPLACE_ADMIN_EMAIL}', crypt('${DEMO_PASSWORD}', gen_salt('bf', 10)), 'MARKETPLACE_ADMIN', ${marketplaceId})
-      ON CONFLICT (email) DO NOTHING;`)
+      ON CONFLICT (email) DO NOTHING;
+    -- The storefront's native card in the product grid (demo site NATIVE_SLOT_ID). Same size as the
+    -- sidebar, so existing creatives fill it; /serve's exclude keeps the two from showing the same ad.
+    INSERT INTO ad_slots (publisher_id, name, width, height)
+      SELECT ${marketplaceId}, 'in-feed-card', 300, 250
+      WHERE NOT EXISTS (SELECT 1 FROM ad_slots WHERE publisher_id = ${marketplaceId} AND name = 'in-feed-card');`)
   summary.push(`The Daily Pulse marketplace: admin ${MARKETPLACE_ADMIN_EMAIL}, ${ADVERTISERS.length} advertisers`)
 }
 

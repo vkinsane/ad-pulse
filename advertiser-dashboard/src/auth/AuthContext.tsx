@@ -13,7 +13,8 @@ import {
 } from '../api/tokenStore'
 import { queryClient } from '../lib/queryClient'
 
-type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated'
+// 'unreachable': we hold a refresh token but couldn't reach the server to use it.
+type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated' | 'unreachable'
 
 interface AuthContextValue {
   status: AuthStatus
@@ -24,6 +25,10 @@ interface AuthContextValue {
   advertisers: AdvertiserResponse[]
   isMarketplaceAdmin: boolean
   switchAdvertiser: (id: number) => void
+  /** Marketplace admins: add a just-onboarded advertiser to the switcher and act as it. */
+  addAdvertiser: (created: AdvertiserResponse) => void
+  /** Marketplace admins: refresh one advertiser (e.g. after suspending it) without switching to it. */
+  updateAdvertiser: (updated: AdvertiserResponse) => void
   login: (email: string, password: string) => Promise<void>
   register: (email: string, password: string, advertiserName: string) => Promise<void>
   logout: () => void
@@ -75,9 +80,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setAccessToken(auth.accessToken)
         await loadSession()
       })
-      .catch(() => {
-        clearSession()
-        setStatus('unauthenticated')
+      .catch((err) => {
+        // Only a real rejection (expired/invalid token, account gone) ends the session.
+        // A network error or 5xx -- e.g. the backend restarting -- must not log everyone out.
+        if (err instanceof ApiError && err.status < 500) {
+          clearSession()
+          setStatus('unauthenticated')
+        } else {
+          setStatus('unreachable')
+        }
       })
   }, [])
 
@@ -106,6 +117,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAdvertiser(next)
   }
 
+  function addAdvertiser(created: AdvertiserResponse) {
+    // Takes the new row directly: switchAdvertiser looks it up in `advertisers`, which
+    // this render's closure doesn't have yet.
+    setAdvertisers((list) => [...list.filter((a) => a.id !== created.id), created].sort((a, b) => a.name.localeCompare(b.name)))
+    setActAsAdvertiserId(created.id)
+    queryClient.clear()
+    setAdvertiser(created)
+  }
+
+  function updateAdvertiser(updated: AdvertiserResponse) {
+    setAdvertisers((list) => list.map((a) => (a.id === updated.id ? updated : a)))
+    setAdvertiser((current) => (current?.id === updated.id ? updated : current))
+  }
+
   function logout() {
     clearSession()
     queryClient.clear()
@@ -124,6 +149,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         advertisers,
         isMarketplaceAdmin: session?.role === 'MARKETPLACE_ADMIN',
         switchAdvertiser,
+        addAdvertiser,
+        updateAdvertiser,
         login,
         register,
         logout,

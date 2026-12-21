@@ -158,14 +158,86 @@ img { display: block; max-width: 100%; }
   .product-card:hover .product-tile img { transform: none; }
 }
 
+/* ---- motion: keep the storefront feeling alive ---- */
+.promo-strip { overflow: hidden; }
+.promo-message { display: inline-block; animation: promo-in 500ms ease both; }
+@keyframes promo-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* Hero copy arrives line by line; the photo drifts slowly so the page never looks frozen. */
+.hero-copy > * { animation: rise 700ms cubic-bezier(.2,.7,.2,1) both; }
+.hero-copy > :nth-child(2) { animation-delay: 80ms; }
+.hero-copy > :nth-child(3) { animation-delay: 160ms; }
+.hero-copy > :nth-child(4) { animation-delay: 240ms; }
+.hero-copy > :nth-child(5) { animation-delay: 320ms; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+.hero-photo { overflow: hidden; }
+.hero-photo > img { animation: drift 22s ease-in-out infinite alternate; }
+@keyframes drift { from { transform: scale(1); } to { transform: scale(1.08) translate(-1.5%, -1%); } }
+.hero-photo-caption { animation: rise 700ms 400ms cubic-bezier(.2,.7,.2,1) both; }
+.shop-button span { transition: transform 200ms ease; }
+.shop-button:hover span { transform: translate(3px, -3px); }
+
+.sale-countdown { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 18px; font-size: 12px; color: var(--ink-muted); }
+.sale-dot { width: 8px; height: 8px; border-radius: 50%; background: #c87939; box-shadow: 0 0 0 0 #c8793966; animation: ping 1.6s ease-out infinite; }
+@keyframes ping { to { box-shadow: 0 0 0 8px #c8793900; } }
+.sale-clock { display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; color: var(--ink); }
+.sale-clock b { display: inline-block; min-width: 24px; padding: 3px 4px; border-radius: 4px; background: #fff; text-align: center; font-weight: 600; }
+.sale-clock b:first-child:not(:nth-last-child(4)) { margin-right: 4px; }
+.sale-clock .tick { animation: tick 400ms ease; }
+@keyframes tick { from { transform: translateY(-4px); opacity: .3; } }
+
+/* Cards fade up as they scroll in, three at a time like the grid's columns. */
+[data-reveal] { opacity: 0; transform: translateY(18px); transition: opacity 600ms ease, transform 600ms cubic-bezier(.2,.7,.2,1); transition-delay: calc(var(--i, 0) * 70ms); }
+[data-reveal].is-visible { opacity: 1; transform: none; }
+.product-card { transition-property: opacity, transform; }
+.product-tile { transition: box-shadow 250ms ease; }
+.product-card:hover .product-tile { box-shadow: 0 14px 30px -18px #17382c80; }
+.add-to-cart { transition: background 200ms ease, border-color 200ms ease, color 200ms ease; }
+.add-to-cart.is-added { background: var(--brand); border-color: var(--brand); color: #fff; animation: pop 300ms ease; }
+@keyframes pop { 50% { transform: scale(1.04); } }
+
+.cart-count { animation: bump 450ms cubic-bezier(.3,1.6,.5,1); }
+@keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.45); background: #c87939; color: #fff; } }
+
+/* Centred with insets + auto margins: left:50% would cap its shrink-to-fit width at half the screen. */
+.toast { position: fixed; z-index: 40; left: 16px; right: 16px; bottom: 24px; width: fit-content; margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 10px; border-radius: 12px; background: var(--brand-strong); color: #fff; box-shadow: 0 16px 40px -12px #11221b99; font-size: 12px; animation: toast-in 350ms cubic-bezier(.2,.9,.3,1.2) both;}
+.toast img { width: 40px; height: 40px; border-radius: 7px; object-fit: cover; flex: none; }
+.toast > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; color: #d5e4d8; white-space: nowrap; }
+.toast > span, .toast > span b { overflow: hidden; text-overflow: ellipsis; }
+.toast > span b { color: #fff; font-size: 13px; }
+.toast button { flex: none; border: 1px solid #ffffff40; background: none; color: #fff; padding: 8px 12px; border-radius: 7px; font-size: 12px; font-weight: 600; }
+.toast button:hover { background: #ffffff1a; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(16px) scale(.96); } }
+
+/* Native in-feed ad: a product card's shape, clearly labelled, the whole card one link. */
+.native-ad-link { display: flex; flex-direction: column; height: 100%; text-decoration: none; color: inherit; }
+.native-ad .product-tile { background: #eee7d9; }
+.native-ad .product-tile img { object-fit: cover; }
+.native-ad:hover .product-tile img { transform: scale(1.035); }
+.native-ad-badge { background: var(--brand); color: #fff; letter-spacing: 0.04em; }
+.native-ad-viewed { color: var(--brand); text-transform: none; letter-spacing: 0; }
+.native-ad-cta { margin-top: auto; }
+.native-ad:hover .native-ad-cta { border-color: var(--brand); background: var(--brand-soft); }
+.native-ad { animation: fade-in 500ms ease both; }
+
+/* Ads: a shimmer while the auction runs, then the creative fades in. */
+.ad-slot-placeholder.is-loading { border: none; background: linear-gradient(100deg, var(--surface) 30%, #fff 50%, var(--surface) 70%); background-size: 300% 100%; animation: shimmer 1.4s linear infinite; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+.ad-slot-link { animation: fade-in 500ms ease both; }
+.ad-slot-link:hover > img { transform: scale(1.02); }
+.ad-slot-link > img { transition: transform 400ms ease; }
+@keyframes fade-in { from { opacity: 0; } }
+.ad-slot-confirmed { display: inline-block; animation: rise 400ms ease both; }
+
 /* ---- cart drawer ---- */
 .primary-button { width: 100%; padding: 13px 18px; border: none; border-radius: 7px; background: var(--brand); color: #fff; font-size: 14px; font-weight: 600; }
 .primary-button:hover:not(:disabled) { background: var(--brand-strong); }
 .primary-button:disabled { opacity: 0.6; cursor: not-allowed; }
 .icon-button { border: none; background: none; font-size: 18px; color: var(--ink-muted); padding: 6px 8px; border-radius: 6px; }
 .icon-button:hover { background: var(--surface); }
-.drawer-backdrop { position: fixed; inset: 0; z-index: 50; background: #11221b66; display: flex; justify-content: flex-end; }
-.drawer { width: min(420px, 100%); height: 100%; background: #fff; display: flex; flex-direction: column; box-shadow: -8px 0 40px #11221b26; }
+.drawer-backdrop { position: fixed; inset: 0; z-index: 50; background: #11221b66; display: flex; justify-content: flex-end; animation: fade-in 200ms ease both; }
+.drawer { width: min(420px, 100%); height: 100%; background: #fff; display: flex; flex-direction: column; box-shadow: -8px 0 40px #11221b26; animation: slide-in 300ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes slide-in { from { transform: translateX(100%); } }
 .drawer-header { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; border-bottom: 1px solid var(--rule); }
 .drawer-header h2 { font-size: 20px; }
 .drawer-empty { padding: 48px 24px; display: flex; flex-direction: column; gap: 18px; align-items: stretch; text-align: center; color: var(--ink-muted); }
@@ -238,4 +310,10 @@ img { display: block; max-width: 100%; }
   .checkout-grid { grid-template-columns: 1fr; }
   .order-summary { position: static; }
   .co-grid, .confirmation-meta { grid-template-columns: 1fr; }
+}
+
+/* Last in the file so it wins over every motion rule above. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  [data-reveal] { opacity: 1; transform: none; }
 }

@@ -1,20 +1,37 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { BarChart3, Images, Wallet } from 'lucide-react'
+import { BarChart3, Images, Users } from 'lucide-react'
 import { listCreatives } from '../api/creatives'
 import { PipelineFlow } from '../components/PipelineFlow'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { activateCampaign, deleteCampaign, getCampaign, pauseCampaign, resumeCampaign } from '../api/campaigns'
 import { ApiError } from '../api/client'
+import type { Targeting } from '../api/types'
 import { PageHeader } from '../components/Page'
 import { FormError, QueryState } from '../components/QueryState'
-import { StatTile } from '../components/StatTile'
 import { Button } from '@/components/ui/button'
 import { StatusBadge } from '../components/StatusBadge'
-import { IconCalendarDays, IconTag, IconWallet } from '../components/icons'
 import { formatRupees as rupees } from '../lib/money'
 import { CreativesSection } from '../components/CreativesSection'
 import { ReportsSection } from '../components/ReportsSection'
+import { PlacementsSection } from '../components/PlacementsSection'
+import { ArtBudget } from '../components/LoopArt'
+import { ConfirmButton } from '../components/ConfirmButton'
+
+function audienceStat(targeting: Targeting): string {
+  const cities = targeting.cities?.length ?? 0
+  if (!cities && !targeting.devices?.length && !targeting.hours?.length) return 'Everyone'
+  return cities ? `${cities} cit${cities === 1 ? 'y' : 'ies'}` : 'Targeted'
+}
+
+function audienceDescription(targeting: Targeting): string {
+  const parts = [
+    targeting.cities?.length ? targeting.cities.join(', ') : 'all cities',
+    targeting.devices?.length ? targeting.devices.join(' and ') : 'every device',
+    targeting.hours?.length ? `${targeting.hours.length} hours a day` : 'all day',
+  ]
+  return `Shown in ${parts[0]}, on ${parts[1]}, ${parts[2]}. Open to change who sees it.`
+}
 
 export function CampaignDetailPage() {
   const { id } = useParams()
@@ -29,6 +46,7 @@ export function CampaignDetailPage() {
   })
 
   const creatives = useQuery({ queryKey: ['creatives', campaignId], queryFn: () => listCreatives(campaignId) })
+  const noCreatives = creatives.data?.length === 0
 
   function scrollToId(target: string) {
     document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -55,11 +73,15 @@ export function CampaignDetailPage() {
     onError: onActionError,
   })
 
+  const spentPercent = campaign ? Math.min(100, Math.round((campaign.spendMicros / campaign.totalBudgetMicros) * 100)) : 0
+
   return (
     <QueryState isLoading={isLoading} error={error}>
       {campaign && (
         <div className="space-y-6">
           <PageHeader
+            art={<ArtBudget />}
+            documentTitle={campaign.name}
             eyebrow="Campaign"
             title={
               <span className="flex flex-wrap items-center gap-3">
@@ -72,12 +94,19 @@ export function CampaignDetailPage() {
                   <Link to={`/campaigns/${campaign.id}/edit`}>Edit</Link>
                 </Button>
                 {campaign.status === 'DRAFT' && (
-                  <Button variant="destructive" onClick={() => remove.mutate()} disabled={remove.isPending}>
+                  <ConfirmButton onConfirm={() => remove.mutate()} loading={remove.isPending} loadingText="Deleting…">
                     Delete
-                  </Button>
+                  </ConfirmButton>
                 )}
                 {campaign.status === 'DRAFT' && (
-                  <Button onClick={() => activate.mutate()} loading={activate.isPending} loadingText="Activating…">
+                  // With no creatives an active campaign has nothing to serve, so activating would
+                  // just look broken. The visible hint below the header says what's missing.
+                  <Button
+                    onClick={() => activate.mutate()}
+                    loading={activate.isPending}
+                    loadingText="Activating…"
+                    disabled={noCreatives}
+                  >
                     Activate
                   </Button>
                 )}
@@ -96,37 +125,48 @@ export function CampaignDetailPage() {
           />
 
           {actionError && <FormError>{actionError}</FormError>}
+          {campaign.status === 'DRAFT' && noCreatives && (
+            <p className="text-sm text-muted-foreground">
+              Add a creative below before activating: with no ads, there's nothing to serve.
+            </p>
+          )}
 
-          <div className="grid gap-4 sm:grid-cols-3">
-            {(
-              [
-                ['Bid (per click)', campaign.bidMicros, <IconTag />],
-                ['Daily budget', campaign.dailyBudgetMicros, <IconCalendarDays />],
-                ['Total budget', campaign.totalBudgetMicros, <IconWallet />],
-              ] as const
-            ).map(([label, micros, icon]) => (
-              <StatTile
-                key={label}
-                label={label}
-                value={micros / 1_000_000}
-                precision={2}
-                format={rupees}
-                icon={icon}
-                to={`/campaigns/${campaign.id}/edit`}
-                hint="Click to change"
-              />
-            ))}
-          </div>
+          {/* One budget strip instead of three tiles: the numbers plus how much of the total is gone. Click to change. */}
+          <Link
+            to={`/campaigns/${campaign.id}/edit`}
+            title="Click to change bid or budgets"
+            className="block rounded-xl border bg-card p-5 transition-colors hover:border-foreground/30"
+          >
+            <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              {(
+                [
+                  ['Bid per click', campaign.bidMicros],
+                  ['Daily budget', campaign.dailyBudgetMicros],
+                  ['Total budget', campaign.totalBudgetMicros],
+                  ['Spent', campaign.spendMicros],
+                ] as const
+              ).map(([label, micros]) => (
+                <div key={label}>
+                  <dt className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</dt>
+                  <dd className="font-heading text-xl font-bold tabular-nums">{rupees(micros / 1_000_000)}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
+              <div className="h-full rounded-full bg-amber-400" style={{ width: `${spentPercent}%` }} />
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">{spentPercent}% of the total budget spent</p>
+          </Link>
 
           <PipelineFlow
             chip={campaign.status === 'ACTIVE' ? 'Serving' : campaign.status.charAt(0) + campaign.status.slice(1).toLowerCase()}
             featured={0}
             items={[
               {
-                title: 'Budget used',
-                stat: `${Math.min(100, Math.round((campaign.spendMicros / campaign.totalBudgetMicros) * 100))}%`,
-                description: `${rupees(campaign.spendMicros / 1_000_000)} of ${rupees(campaign.totalBudgetMicros / 1_000_000)} spent. Open to raise the budget or bid.`,
-                icon: <Wallet />,
+                title: 'Audience',
+                stat: audienceStat(campaign.targeting),
+                description: audienceDescription(campaign.targeting),
+                icon: <Users />,
                 accent: '#fbbf24',
                 to: `/campaigns/${campaign.id}/edit`,
               },
@@ -150,6 +190,7 @@ export function CampaignDetailPage() {
 
           <CreativesSection campaignId={campaign.id} />
           <ReportsSection campaignId={campaign.id} />
+          <PlacementsSection days={30} campaignId={campaign.id} />
         </div>
       )}
     </QueryState>

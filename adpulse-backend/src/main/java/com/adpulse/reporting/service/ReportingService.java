@@ -5,6 +5,7 @@ import com.adpulse.campaign.service.CampaignService;
 import com.adpulse.reporting.domain.CreativeMetric;
 import com.adpulse.reporting.domain.DailyMetric;
 import com.adpulse.reporting.domain.OverviewMetric;
+import com.adpulse.reporting.domain.PlacementMetric;
 import com.adpulse.reporting.repo.ReportingRepository;
 import org.springframework.stereotype.Service;
 
@@ -36,6 +37,15 @@ public class ReportingService {
     public List<DailyMetric> overviewDailySeries(AuthenticatedUser principal, LocalDate from, LocalDate to) {
         Long advertiserScope = principal.advertiserScope();
         return reportingRepository.overviewDailySeries(advertiserScope, from, to);
+    }
+
+    /** One campaign (ownership checked) or, with campaignId null, everything the principal may see. */
+    public List<PlacementMetric> byPlacement(AuthenticatedUser principal, Long campaignId, LocalDate from, LocalDate to) {
+        if (campaignId != null) {
+            campaignService.get(principal, campaignId);
+            return reportingRepository.byPlacement(null, campaignId, from, to);
+        }
+        return reportingRepository.byPlacement(principal.advertiserScope(), null, from, to);
     }
 
     public OverviewMetric overview(AuthenticatedUser principal) {

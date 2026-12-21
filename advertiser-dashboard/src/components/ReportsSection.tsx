@@ -1,7 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { creativeMetrics, dailySeries } from '../api/reports'
 import { QueryState } from './QueryState'
-import { SpendChart } from './SpendChart'
+import { MetricChart } from './MetricChart'
+import { SegmentedControl } from './SegmentedControl'
+import { METRICS, count, endsToday, type MetricName } from '../lib/metrics'
+import { shortDay } from '../lib/dates'
 import { formatMicros } from '../lib/money'
 import { DataTable, Td, Th } from './DataTable'
 import { Section } from './Page'
@@ -16,26 +20,66 @@ export function ReportsSection({ campaignId }: { campaignId: number }) {
   const to = isoDate(new Date(Date.now() + 24 * 60 * 60 * 1000))
   const from = isoDate(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000))
 
-  const { data: daily, isLoading: dailyLoading, error: dailyError } = useQuery({
+  const {
+    data: daily,
+    isLoading: dailyLoading,
+    error: dailyError,
+  } = useQuery({
     queryKey: ['dailySeries', campaignId, from, to],
     queryFn: () => dailySeries(campaignId, from, to),
   })
 
-  const { data: byCreative, isLoading: creativeLoading, error: creativeError } = useQuery({
+  const {
+    data: byCreative,
+    isLoading: creativeLoading,
+    error: creativeError,
+  } = useQuery({
     queryKey: ['creativeMetrics', campaignId],
     queryFn: () => creativeMetrics(campaignId),
   })
 
+  const [metric, setMetric] = useState<MetricName>('Spend')
+  const chosen = METRICS[metric]
+
   return (
-    <div className="grid gap-6 lg:grid-cols-5">
-      <Section id="reports" title="Spend and CTR" description="Last 30 days." className="lg:col-span-3">
+    <div className="grid gap-6 lg:grid-cols-5 [&>*]:min-w-0">
+      <Section
+        id="reports"
+        title={`${metric} by day`}
+        description="Last 30 days."
+        className="lg:col-span-3"
+        action={
+          <SegmentedControl
+            label="Metric"
+            options={['Spend', 'Clicks', 'Impressions', 'CTR'] as const}
+            value={metric}
+            onChange={setMetric}
+          />
+        }
+      >
         <QueryState isLoading={dailyLoading} error={dailyError} isEmpty={daily?.length === 0} emptyMessage="No activity yet in this range.">
-          <SpendChart data={daily ?? []} />
+          {daily && (
+            <MetricChart
+              name={metric}
+              color={chosen.color}
+              format={chosen.format}
+              axisFormat={chosen.axisFormat}
+              labels={daily.map((d) => shortDay(d.day))}
+              data={daily.map(chosen.value)}
+              partialLast={endsToday(daily)}
+              height={260}
+            />
+          )}
         </QueryState>
       </Section>
 
       <Section title="CTR by creative" description="Lifetime, per creative." className="lg:col-span-2">
-        <QueryState isLoading={creativeLoading} error={creativeError} isEmpty={byCreative?.length === 0} emptyMessage="No creative activity yet.">
+        <QueryState
+          isLoading={creativeLoading}
+          error={creativeError}
+          isEmpty={byCreative?.length === 0}
+          emptyMessage="No creative activity yet."
+        >
           <DataTable>
             <thead>
               <tr>
@@ -50,8 +94,8 @@ export function ReportsSection({ campaignId }: { campaignId: number }) {
               {byCreative?.map((c) => (
                 <tr key={c.creativeId} className="border-b last:border-0">
                   <Td className="font-medium">{c.headline}</Td>
-                  <Td numeric>{c.impressions}</Td>
-                  <Td numeric>{c.clicks}</Td>
+                  <Td numeric>{count(c.impressions)}</Td>
+                  <Td numeric>{count(c.clicks)}</Td>
                   <Td numeric>{formatMicros(c.spendMicros)}</Td>
                   <Td numeric>{c.ctrPercent}%</Td>
                 </tr>

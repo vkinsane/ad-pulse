@@ -37,6 +37,7 @@ public class JwtService {
     private static final String CLAIM_ADVERTISER_ID = "advertiserId";
     private static final String CLAIM_PUBLISHER_ID = "publisherId";
     private static final String CLAIM_TYPE = "type";
+    private static final String CLAIM_TOKEN_VERSION = "tv";
 
     public static final String TYPE_ACCESS = "access";
     public static final String TYPE_REFRESH = "refresh";
@@ -76,6 +77,7 @@ public class JwtService {
                 .claim(CLAIM_ADVERTISER_ID, user.advertiserId() == null ? null : String.valueOf(user.advertiserId()))
                 .claim(CLAIM_PUBLISHER_ID, user.publisherId() == null ? null : String.valueOf(user.publisherId()))
                 .claim(CLAIM_TYPE, type)
+                .claim(CLAIM_TOKEN_VERSION, user.tokenVersion())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(ttl)))
                 .signWith(key)
@@ -111,6 +113,9 @@ public class JwtService {
         String publisherIdClaim = claims.get(CLAIM_PUBLISHER_ID, String.class);
         Long publisherId = publisherIdClaim == null ? null : Long.parseLong(publisherIdClaim);
 
-        return new AuthenticatedUser(userId, email, role, advertiserId, publisherId);
+        // Tokens minted before V5 have no "tv" claim; they count as version 0, the column's default.
+        Integer tokenVersion = claims.get(CLAIM_TOKEN_VERSION, Integer.class);
+
+        return new AuthenticatedUser(userId, email, role, advertiserId, publisherId, false, tokenVersion == null ? 0 : tokenVersion);
     }
 }

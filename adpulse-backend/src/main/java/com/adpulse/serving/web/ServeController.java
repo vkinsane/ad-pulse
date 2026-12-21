@@ -6,6 +6,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+import java.util.Set;
+
 @RestController
 public class ServeController {
 
@@ -28,9 +31,12 @@ public class ServeController {
             @RequestParam("key") String publishableKey,
             @RequestParam(value = "advertiser", required = false) String advertiserKey,
             @RequestParam(required = false) String city,
-            @RequestParam(required = false) String device
+            @RequestParam(required = false) String device,
+            // Creative ids already on the page (comma-separated), so a second slot of the same size
+            // doesn't repeat the first one's winner.
+            @RequestParam(value = "exclude", required = false) List<Long> exclude
     ) {
-        return servingService.serve(slotId, publishableKey, advertiserKey, city, device)
+        return servingService.serve(slotId, publishableKey, advertiserKey, city, device, exclude == null ? Set.of() : Set.copyOf(exclude))
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }

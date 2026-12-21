@@ -57,10 +57,11 @@ export function CodeBlock({ code, label = 'Copy snippet', className }: { code: s
         if (!window.getSelection()?.toString()) copy(code)
       }}
     >
+      {/* On phones the code scrolls sideways under the button, so the button gets its own strip above the code instead. */}
       <div className="absolute top-2 right-2">
         <CopyButton text={code} label={label} copied={copied} onCopy={copy} />
       </div>
-      <pre className="overflow-x-auto p-4 pr-24 font-mono text-[13px] leading-relaxed text-foreground">
+      <pre className="overflow-x-auto p-4 pr-24 max-sm:pt-12 max-sm:pr-4 font-mono text-[13px] leading-relaxed text-foreground">
         <code>{code}</code>
       </pre>
     </div>
@@ -81,5 +82,16 @@ export function KeyField({ label, value }: { label: string; value: string }) {
       <code className="min-w-0 flex-1 truncate font-mono text-sm">{value}</code>
       <CopyButton text={value} label={`Copy ${label.toLowerCase()}`} copied={copied} onCopy={copy} />
     </div>
+  )
+}
+
+/** A standalone copy button with its own "Copied" state, for tables where a full code block is too much. */
+export function CopyTextButton({ text, label, children }: { text: string; label: string; children: string }) {
+  const { copied, copy } = useCopy()
+  return (
+    <Button type="button" variant="outline" size="sm" onClick={() => copy(text)} aria-label={copied ? 'Copied' : label}>
+      {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+      {copied ? 'Copied' : children}
+    </Button>
   )
 }

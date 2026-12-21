@@ -81,6 +81,12 @@
       '.adp-headline{font-weight:600}',
       '.adp-cta{font-size:12px;opacity:.8}',
       '.adp-empty{display:flex;width:100%;height:100%;align-items:center;justify-content:center;color:#9ca3af;font-size:12px}',
+      // Composed: the image's shape is far from the slot's, so it sits beside (or above) the headline instead of being cropped to a sliver.
+      '.adp-composed{display:flex;background:#f5efe4;color:#1f2937}',
+      '.adp-composed .adp-img{flex:none;width:40%;order:2}',
+      '.adp-composed.adp-stack{flex-direction:column}',
+      '.adp-composed.adp-stack .adp-img{width:100%;height:60%;order:0}',
+      '.adp-side{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:8px 14px}',
       '.adp-badge{position:absolute;top:0;right:0;padding:1px 6px;background:rgba(0,0,0,.55);color:#fff;font-size:10px;letter-spacing:.04em;pointer-events:none}'
     ].join('')
     ;(document.head || document.documentElement).appendChild(style)
@@ -154,6 +160,25 @@
       img.className = 'adp-img'
       img.alt = ad.headline
       img.onerror = function () { renderTextFallback(link, ad.headline) }
+      img.onload = function () {
+        var slotW = el.clientWidth, slotH = el.clientHeight
+        if (!slotW || !slotH || !img.naturalWidth) return
+        var ratio = (img.naturalWidth / img.naturalHeight) / (slotW / slotH)
+        if (ratio > 0.5 && ratio < 2) return
+        // A square photo in a 728x90 banner: lay it out beside the headline.
+        link.className = 'adp-link adp-composed' + (slotW / slotH < 1.5 ? ' adp-stack' : '')
+        var side = document.createElement('span')
+        side.className = 'adp-side'
+        var headline = document.createElement('span')
+        headline.className = 'adp-headline'
+        headline.textContent = ad.headline
+        var cta = document.createElement('span')
+        cta.className = 'adp-cta'
+        cta.textContent = 'Shop now \u2197'
+        side.appendChild(headline)
+        side.appendChild(cta)
+        link.appendChild(side)
+      }
       img.src = ad.imageUrl
       link.appendChild(img)
     } else {

@@ -1,19 +1,31 @@
 package com.adpulse.marketplace.service;
 
 import com.adpulse.advertiser.domain.Advertiser;
+import com.adpulse.advertiser.domain.AdvertiserStatus;
+import com.adpulse.auth.domain.Role;
+import com.adpulse.auth.domain.User;
+import com.adpulse.auth.repo.UserRepository;
 import com.adpulse.advertiser.repo.AdvertiserRepository;
 import com.adpulse.advertiser.web.AdvertiserResponse;
 import com.adpulse.auth.security.AuthenticatedUser;
+import com.adpulse.common.ConflictException;
 import com.adpulse.common.NotFoundException;
+import com.adpulse.marketplace.web.AdvertiserLoginRequest;
+import com.adpulse.marketplace.web.AdvertiserLoginResponse;
+import com.adpulse.marketplace.web.OnboardAdvertiserRequest;
 import com.adpulse.marketplace.web.InstallResponse;
 import com.adpulse.marketplace.web.SessionResponse;
 import com.adpulse.publisher.domain.Publisher;
 import com.adpulse.publisher.repo.AdSlotRepository;
 import com.adpulse.publisher.repo.PublisherRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class MarketplaceService {
@@ -21,15 +33,21 @@ public class MarketplaceService {
     private final AdvertiserRepository advertiserRepository;
     private final PublisherRepository publisherRepository;
     private final AdSlotRepository adSlotRepository;
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
     public MarketplaceService(
             AdvertiserRepository advertiserRepository,
             PublisherRepository publisherRepository,
-            AdSlotRepository adSlotRepository
+            AdSlotRepository adSlotRepository,
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder
     ) {
         this.advertiserRepository = advertiserRepository;
         this.publisherRepository = publisherRepository;
         this.adSlotRepository = adSlotRepository;
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     public SessionResponse session(AuthenticatedUser principal) {
@@ -54,6 +72,76 @@ public class MarketplaceService {
     }
 
     /**
+     * Adds an advertiser to the admin's own marketplace: the marketplace id always comes from the
+     * token, never the request body, so an admin can't plant advertisers in someone else's marketplace.
+     * LEARN: @Transactional so a failed login insert (say, an email race) also rolls back the
+     * advertiser row instead of leaving an orphan that nobody asked for.
+     */
+    @Transactional
+    public Advertiser onboard(AuthenticatedUser principal, OnboardAdvertiserRequest request) {
+        Long marketplaceId = principal.publisherId();
+        String name = request.name().trim();
+        if (advertiserRepository.existsByMarketplaceIdAndNameIgnoreCase(marketplaceId, name)) {
+            throw new ConflictException("This marketplace already has an advertiser called " + name);
+        }
+        boolean wantsLogin = request.wantsLogin();
+        if (wantsLogin && request.loginPassword() == null) {
+            throw new IllegalArgumentException("Give the login a password, or leave the email empty");
+        }
+        if (wantsLogin && userRepository.existsByEmail(request.loginEmail())) {
+            throw new ConflictException("An account with this email already exists");
+        }
+
+        Advertiser advertiser = advertiserRepository.save(new Advertiser(name, AdvertiserStatus.ACTIVE, marketplaceId));
+        if (wantsLogin) {
+            userRepository.save(new User(
+                    request.loginEmail().trim(),
+                    passwordEncoder.encode(request.loginPassword()),
+                    Role.ADVERTISER,
+                    advertiser.getId()
+            ));
+        }
+        return advertiser;
+    }
+
+    /** Suspend stops serving at once (the serving query skips suspended advertisers); reactivate resumes it. */
+    @Transactional
+    public Advertiser setStatus(AuthenticatedUser principal, Long advertiserId, AdvertiserStatus status) {
+        Advertiser advertiser = ownAdvertiser(principal, advertiserId);
+        advertiser.setStatus(status);
+        return advertiser;
+    }
+
+    /** Creates the advertiser's login, or changes the email and password of the one they have. */
+    @Transactional
+    public AdvertiserLoginResponse setLogin(AuthenticatedUser principal, Long advertiserId, AdvertiserLoginRequest request) {
+        Advertiser advertiser = ownAdvertiser(principal, advertiserId);
+        String email = request.email().trim();
+        User existing = userRepository.findByAdvertiserId(advertiser.getId()).orElse(null);
+        userRepository.findByEmail(email)
+                .filter(other -> existing == null || !other.getId().equals(existing.getId()))
+                .ifPresent(other -> {
+                    throw new ConflictException("An account with this email already exists");
+                });
+
+        String hash = passwordEncoder.encode(request.password());
+        if (existing == null) {
+            userRepository.save(new User(email, hash, Role.ADVERTISER, advertiser.getId()));
+        } else {
+            existing.changeCredentials(email, hash);
+        }
+        return new AdvertiserLoginResponse(advertiser.getId(), email);
+    }
+
+    /** 404, not 403, for another marketplace's advertiser: don't confirm that the id exists. */
+    private Advertiser ownAdvertiser(AuthenticatedUser principal, Long advertiserId) {
+        if (!advertiserRepository.existsByIdAndMarketplaceId(advertiserId, principal.publisherId())) {
+            throw new NotFoundException("Advertiser " + advertiserId + " not found");
+        }
+        return getAdvertiser(advertiserId);
+    }
+
+    /**
      * Marketplace admins get their marketplace, its slots and every advertiser's key. An advertiser
      * (signed in as themselves) gets only their own key, plus their marketplace's install details if
      * they belong to one.
@@ -74,12 +162,16 @@ public class MarketplaceService {
                 .sorted(Comparator.comparing(slot -> slot.getId()))
                 .map(slot -> new InstallResponse.Slot(slot.getId(), slot.getName(), slot.getWidth(), slot.getHeight()))
                 .toList();
+        Map<Long, String> logins = userRepository.findAllByAdvertiserIdIn(advertisers.stream().map(Advertiser::getId).toList())
+                .stream()
+                .collect(Collectors.toMap(User::getAdvertiserId, User::getEmail));
         return new InstallResponse(
                 publisher == null ? null : new InstallResponse.Marketplace(
                         publisher.getId(), publisher.getName(), publisher.getDomain(), publisher.getPublishableKey()),
                 slots,
                 advertisers.stream()
-                        .map(a -> new InstallResponse.AdvertiserKey(a.getId(), a.getName(), a.getStatus().name(), a.getSdkKey()))
+                        .map(a -> new InstallResponse.AdvertiserKey(
+                                a.getId(), a.getName(), a.getStatus().name(), a.getSdkKey(), logins.get(a.getId())))
                         .toList()
         );
     }

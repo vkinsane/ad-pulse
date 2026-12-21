@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
 import type { FieldErrors, UseFormRegister, UseFormSetValue, UseFormWatch } from 'react-hook-form'
 import { listInventorySlots } from '../api/inventory'
 import type { CreativeFormValues } from '../lib/creativeForm'
@@ -24,54 +23,47 @@ export function CreativeFormFields({
 
   const width = Number(watch('width'))
   const height = Number(watch('height'))
-  // Serving fills a slot with a creative of exactly the same dimensions.
-  const matching = slots?.filter((s) => s.width === width && s.height === height) ?? []
-  const [pickedSlotId, setPickedSlotId] = useState<number | null>(null)
-  const previewSlot = matching.find((s) => s.id === pickedSlotId) ?? matching[0]
-  const selectedSlot = previewSlot?.id ?? ''
+  const sizeKey = `${width}x${height}`
 
-  function pickSlot(value: string) {
-    const slot = slots?.find((s) => s.id === Number(value))
-    if (!slot) return
-    setPickedSlotId(slot.id)
-    setValue('width', slot.width, { shouldValidate: true })
-    setValue('height', slot.height, { shouldValidate: true })
+  // One choice per distinct slot size: a creative serves in every slot of exactly its size,
+  // so picking a size (not a slot) is the real decision. Width/height follow from it.
+  const sizes = new Map<string, { width: number; height: number; places: string[] }>()
+  for (const slot of slots ?? []) {
+    const key = `${slot.width}x${slot.height}`
+    const entry = sizes.get(key) ?? { width: slot.width, height: slot.height, places: [] }
+    entry.places.push(`${slot.publisherName} · ${slot.name}`)
+    sizes.set(key, entry)
+  }
+  const options = [...sizes.entries()].map(([key, size]) => ({
+    value: key,
+    label: `${size.width}×${size.height} — ${size.places.join(', ')}`,
+  }))
+  // An older creative may have a size no slot uses any more; keep it visible instead of silently changing it.
+  if (slots && width && height && !sizes.has(sizeKey)) {
+    options.push({ value: sizeKey, label: `${width}×${height} — no ad space uses this size, so it won't serve` })
+  }
+  const previewSlot = slots?.find((s) => s.width === width && s.height === height)
+
+  function pickSize(value: string) {
+    const [w, h] = value.split('x').map(Number)
+    setValue('width', w, { shouldValidate: true })
+    setValue('height', h, { shouldValidate: true })
   }
 
   return (
     <>
-      <FormField label="Ad space (inventory)">
-        <Select
-          value={String(selectedSlot)}
-          onChange={pickSlot}
-          placeholder="Custom size — pick a slot to fill its dimensions"
-          options={(slots ?? []).map((slot) => ({ value: String(slot.id), label: `${slot.publisherName} · ${slot.name} (${slot.width}×${slot.height})` }))}
-        />
+      <FormField label="Size" error={errors.width?.message ?? errors.height?.message}>
+        <Select value={sizeKey} onChange={pickSize} placeholder={slots ? 'Pick a size' : 'Loading ad spaces…'} options={options} />
       </FormField>
-      <p className="-mt-2 text-xs text-muted-foreground">
-        {matching.length > 0
-          ? `This creative (${width}×${height}) will be eligible to serve in: ${matching.map((s) => `${s.publisherName} / ${s.name}`).join(', ')}.`
-          : slots
-            ? `No ad space currently has a ${width || '?'}×${height || '?'} size, so this creative would not be served anywhere.`
-            : 'Loading ad spaces…'}
-      </p>
       <FormField label="Headline" error={errors.headline?.message}>
-        <HaloInput type="text" {...register('headline')} />
+        <HaloInput type="text" placeholder="Shown if the image can't load" {...register('headline')} />
       </FormField>
       <FormField label="Image URL" error={errors.imageUrl?.message}>
-        <HaloInput type="text" {...register('imageUrl')} />
+        <HaloInput type="text" placeholder="https://…" {...register('imageUrl')} />
       </FormField>
       <FormField label="Click URL (landing page)" error={errors.clickUrl?.message}>
-        <HaloInput type="text" {...register('clickUrl')} />
+        <HaloInput type="text" placeholder="https://…" {...register('clickUrl')} />
       </FormField>
-      <div className="grid grid-cols-2 gap-4">
-        <FormField label="Width" error={errors.width?.message}>
-          <HaloInput type="number" {...register('width')} />
-        </FormField>
-        <FormField label="Height" error={errors.height?.message}>
-          <HaloInput type="number" {...register('height')} />
-        </FormField>
-      </div>
       <CreativePreview headline={watch('headline') ?? ''} imageUrl={watch('imageUrl') ?? ''} width={width} height={height} slot={previewSlot} />
     </>
   )

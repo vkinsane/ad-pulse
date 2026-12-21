@@ -4,6 +4,7 @@ import com.adpulse.reporting.domain.CreativeMetric;
 import com.adpulse.reporting.domain.DailyMetric;
 import com.adpulse.reporting.domain.LiveMetric;
 import com.adpulse.reporting.domain.OverviewMetric;
+import com.adpulse.reporting.domain.PlacementMetric;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -151,6 +152,65 @@ public class ReportingRepository {
                 rs.getLong("spend_micros"),
                 rs.getBigDecimal("ctr_percent")
         ), campaignId);
+    }
+
+    /**
+     * Impressions, clicks and spend per ad slot. Read from the raw tables, not the rollup: the
+     * rollup is per creative and day, with no slot. Impressions and clicks are aggregated separately
+     * and FULL OUTER JOINed, so a slot with clicks but no impressions in range still shows up.
+     * advertiserId null = platform-wide; campaignId narrows it to one campaign.
+     */
+    public List<PlacementMetric> byPlacement(Long advertiserId, Long campaignId, LocalDate from, LocalDate to) {
+        String scope = """
+                AND (?::bigint IS NULL OR camp.advertiser_id = ?)
+                AND (?::bigint IS NULL OR camp.id = ?)
+                """;
+        String sql = """
+                WITH imp AS (
+                    SELECT i.slot_id, COUNT(*) AS impressions
+                    FROM impressions i
+                    JOIN campaigns camp ON camp.id = i.campaign_id
+                    WHERE i.served_at >= ?::date AND i.served_at < ?::date + 1
+                    """ + scope + """
+                    GROUP BY i.slot_id
+                ), clk AS (
+                    SELECT k.slot_id, COUNT(*) AS clicks, SUM(k.cost_micros) AS spend_micros
+                    FROM clicks k
+                    JOIN campaigns camp ON camp.id = k.campaign_id
+                    WHERE k.clicked_at >= ?::date AND k.clicked_at < ?::date + 1
+                    """ + scope + """
+                    GROUP BY k.slot_id
+                ), joined AS (
+                    SELECT COALESCE(imp.slot_id, clk.slot_id) AS slot_id,
+                           COALESCE(imp.impressions, 0) AS impressions,
+                           COALESCE(clk.clicks, 0) AS clicks,
+                           COALESCE(clk.spend_micros, 0) AS spend_micros
+                    FROM imp FULL OUTER JOIN clk ON clk.slot_id = imp.slot_id
+                )
+                SELECT j.slot_id, s.name AS slot_name, s.width, s.height, p.name AS site_name,
+                       j.impressions, j.clicks, j.spend_micros,
+                       CASE WHEN j.impressions = 0 THEN 0
+                            ELSE round(j.clicks::numeric / j.impressions * 100, 2) END AS ctr_percent
+                FROM joined j
+                LEFT JOIN ad_slots s ON s.id = j.slot_id
+                LEFT JOIN publishers p ON p.id = s.publisher_id
+                ORDER BY j.slot_id IS NULL, j.impressions DESC
+                """;
+        Date fromDate = Date.valueOf(from);
+        Date toDate = Date.valueOf(to);
+        return jdbcTemplate.query(sql, (rs, rowNum) -> new PlacementMetric(
+                rs.getObject("slot_id", Long.class),
+                rs.getString("slot_name"),
+                rs.getObject("width", Integer.class),
+                rs.getObject("height", Integer.class),
+                rs.getString("site_name"),
+                rs.getLong("impressions"),
+                rs.getLong("clicks"),
+                rs.getLong("spend_micros"),
+                rs.getBigDecimal("ctr_percent")
+        ),
+                fromDate, toDate, advertiserId, advertiserId, campaignId, campaignId,
+                fromDate, toDate, advertiserId, advertiserId, campaignId, campaignId);
     }
 
     /** advertiserId null means platform-wide (ADMIN); otherwise scoped to that advertiser's campaigns. */

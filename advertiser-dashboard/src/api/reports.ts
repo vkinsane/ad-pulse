@@ -1,9 +1,5 @@
 import { apiFetch } from './client'
-import type { CreativeMetric, DailyMetric, OverviewMetric } from './types'
-
-export function overview(): Promise<OverviewMetric> {
-  return apiFetch('/api/v1/reports/overview', { auth: true })
-}
+import type { CreativeMetric, DailyMetric, PlacementMetric } from './types'
 
 export function dailySeries(campaignId: number, from: string, to: string): Promise<DailyMetric[]> {
   return apiFetch(`/api/v1/reports/campaigns/${campaignId}?from=${from}&to=${to}`, { auth: true })
@@ -11,6 +7,12 @@ export function dailySeries(campaignId: number, from: string, to: string): Promi
 
 export function creativeMetrics(campaignId: number): Promise<CreativeMetric[]> {
   return apiFetch(`/api/v1/reports/campaigns/${campaignId}/creatives`, { auth: true })
+}
+
+/** Per ad slot; campaignId narrows it to one campaign, otherwise the whole account. */
+export function placements(from: string, to: string, campaignId?: number): Promise<PlacementMetric[]> {
+  const campaign = campaignId == null ? '' : `&campaignId=${campaignId}`
+  return apiFetch(`/api/v1/reports/placements?from=${from}&to=${to}${campaign}`, { auth: true })
 }
 
 export function overviewDaily(from: string, to: string): Promise<DailyMetric[]> {

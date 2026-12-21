@@ -3,75 +3,116 @@ import { Activity, Code2, Megaphone } from 'lucide-react'
 import { useState } from 'react'
 import { listCampaigns } from '../api/campaigns'
 import { PipelineFlow } from '../components/PipelineFlow'
-import { overview, overviewDaily } from '../api/reports'
+import { overviewDaily } from '../api/reports'
 import { IconCoin, IconCursorClick, IconEye, IconTrendUp } from '../components/icons'
 import { LiveMetricsPanel } from '../components/LiveMetricsPanel'
-import { CHART_COLORS, MultiMetricChart } from '../components/MultiMetricChart'
+import { MetricChart } from '../components/MetricChart'
 import { PageHeader, Section } from '../components/Page'
 import { QueryState } from '../components/QueryState'
 import { StatTile } from '../components/StatTile'
 import { daysAgo, shortDay, toDateParam } from '../lib/dates'
 import { formatRupees } from '../lib/money'
+import { METRICS, count, endsToday, type MetricName } from '../lib/metrics'
+import { ArtAnalytics } from '../components/LoopArt'
+import { GettingStarted } from '../components/GettingStarted'
+import { PlacementsSection } from '../components/PlacementsSection'
 
 const RANGE_DAYS = 14
-const count = (v: number) => Math.round(v).toLocaleString('en-IN')
-
 function scrollToId(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 export function DashboardPage() {
-  const totals = useQuery({ queryKey: ['overview'], queryFn: overview })
-  const { data: series, isLoading, error } = useQuery({
+  const {
+    data: series,
+    isLoading,
+    error,
+  } = useQuery({
     queryKey: ['overview-daily', RANGE_DAYS],
     queryFn: () => overviewDaily(toDateParam(daysAgo(RANGE_DAYS - 1)), toDateParam(new Date())),
   })
   const campaigns = useQuery({ queryKey: ['campaigns', 0], queryFn: () => listCampaigns(0) })
-  const t = totals.data
-  const activeCount = campaigns.data?.content.filter((c) => c.status === 'ACTIVE').length
-  // Clicking a KPI tile highlights that line in Trends; clicking it again shows all lines.
-  const [focus, setFocus] = useState<string | null>(null)
-  function toggleFocus(name: string) {
-    setFocus((current) => (current === name ? null : name))
-    scrollToId('trends')
+  // Tiles are summed from the same 14-day series the chart draws, so the two always agree.
+  const t = series && {
+    impressions: series.reduce((sum, d) => sum + d.impressions, 0),
+    clicks: series.reduce((sum, d) => sum + d.clicks, 0),
+    spendMicros: series.reduce((sum, d) => sum + d.spendMicros, 0),
   }
+  const ctr = t && t.impressions > 0 ? Math.round((t.clicks / t.impressions) * 10000) / 100 : 0
+  const activeCount = campaigns.data?.content.filter((c) => c.status === 'ACTIVE').length
+  // No campaigns yet: a dashboard of zeros is a dead end, so show the first steps instead.
+  const isNewAccount = campaigns.data?.totalElements === 0
+  // The tiles double as tabs: the chart below always shows the selected one.
+  const [metric, setMetric] = useState<MetricName>('Spend')
+  const chosen = METRICS[metric]
 
   return (
     <div className="space-y-6">
       <PageHeader
+        art={<ArtAnalytics />}
         eyebrow="Overview"
         title="Dashboard"
-        description={
-          <>
-            A clear view of your campaigns, delivery, and spend — last {RANGE_DAYS} days
-            {t ? ` · ${t.campaignsWithActivity} campaign${t.campaignsWithActivity === 1 ? '' : 's'} with activity` : ''}.
-          </>
-        }
+        description={`Delivery and spend over the last ${RANGE_DAYS} days.`}
       />
 
-      {t && (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {(
-            [
-              ['Impressions', t.impressions, count, undefined, <IconEye />],
-              ['Clicks', t.clicks, count, undefined, <IconCursorClick />],
-              ['Spend', t.spendMicros / 1_000_000, formatRupees, 2, <IconCoin />],
-              ['CTR', Number(t.ctrPercent), (v: number) => `${v}%`, 2, <IconTrendUp />],
-            ] as const
-          ).map(([label, value, format, precision, icon]) => (
-            <StatTile
-              key={label}
-              label={label}
-              value={value}
-              format={format}
-              precision={precision}
-              icon={icon}
-              active={focus === label}
-              onClick={() => toggleFocus(label)}
-              hint={focus === label ? 'Click to show all trends' : 'Click to highlight in Trends'}
-            />
-          ))}
-        </div>
+      {isNewAccount ? (
+        <GettingStarted />
+      ) : (
+        <>
+          {t && (
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              {(
+                [
+                  ['Impressions', t.impressions, count, undefined, <IconEye />],
+                  ['Clicks', t.clicks, count, undefined, <IconCursorClick />],
+                  ['Spend', t.spendMicros / 1_000_000, formatRupees, 2, <IconCoin />],
+                  ['CTR', ctr, (v: number) => `${v}%`, 2, <IconTrendUp />],
+                ] as const
+              ).map(([label, value, format, precision, icon]) => (
+                <StatTile
+                  key={label}
+                  label={label}
+                  value={value}
+                  format={format}
+                  precision={precision}
+                  icon={icon}
+                  active={metric === label}
+                  onClick={() => setMetric(label)}
+                  hint={`Show ${label === 'CTR' ? label : label.toLowerCase()} by day`}
+                />
+              ))}
+            </div>
+          )}
+
+          <Section
+            id="trends"
+            title={`${metric} by day`}
+            description={
+              // A flat zero line looks broken; say why it's empty and what makes it move.
+              t?.impressions === 0
+                ? 'Nothing has served yet. Active campaigns show up here once a publisher page loads a slot of their size and your bid wins it.'
+                : 'Last 14 days. Today is still in progress, so its point is dashed.'
+            }
+          >
+            <QueryState isLoading={isLoading} error={error}>
+              {series && (
+                <MetricChart
+                  name={metric}
+                  color={chosen.color}
+                  format={chosen.format}
+                  axisFormat={chosen.axisFormat}
+                  labels={series.map((d) => shortDay(d.day))}
+                  data={series.map(chosen.value)}
+                  partialLast={endsToday(series)}
+                />
+              )}
+            </QueryState>
+          </Section>
+
+          <PlacementsSection days={RANGE_DAYS} />
+
+          <LiveMetricsPanel />
+        </>
       )}
 
       <PipelineFlow
@@ -94,37 +135,14 @@ export function DashboardPage() {
             to: '/sdk',
           },
           {
-            title: 'Live performance',
-            description: 'Impressions, clicks and spend streaming in right now.',
+            title: 'Live totals',
+            description: 'All-time impressions, clicks and spend, updating as they happen.',
             icon: <Activity />,
             accent: '#fb923c',
             onClick: () => scrollToId('live'),
           },
         ]}
       />
-
-      <Section
-        id="trends"
-        title="Trends"
-        description={focus ? `Highlighting ${focus}. Click its tile again to show every line.` : `Daily delivery and spend, last ${RANGE_DAYS} days.`}
-      >
-        <QueryState isLoading={isLoading} error={error}>
-          {series && (
-            <MultiMetricChart
-              focus={focus}
-              labels={series.map((d) => shortDay(d.day))}
-              series={[
-                { name: 'Impressions', data: series.map((d) => d.impressions), color: CHART_COLORS[0], format: count },
-                { name: 'Clicks', data: series.map((d) => d.clicks), color: CHART_COLORS[1], format: count },
-                { name: 'Spend', data: series.map((d) => d.spendMicros / 1_000_000), color: CHART_COLORS[2], format: (v) => formatRupees(v) },
-                { name: 'CTR', data: series.map((d) => Number(d.ctrPercent)), color: CHART_COLORS[3], format: (v) => `${Number(v.toFixed(2))}%` },
-              ]}
-            />
-          )}
-        </QueryState>
-      </Section>
-
-      <LiveMetricsPanel />
     </div>
   )
 }

@@ -32,6 +32,7 @@ docker compose up -d                                   # Postgres
 cd adpulse-backend && ./mvnw test                      # Testcontainers, needs Docker
 cd adpulse-backend && ./mvnw spring-boot:run
 cd advertiser-dashboard && npm run dev
+cd advertiser-dashboard && npm test                    # Vitest + Testing Library (helpers, components, act-as session logic)
 cd demo-publisher-site && npm run dev
 npx http-server adpulse-sdk -p 5175 -c-1               # then open /example/
 node tools/seed/seed-demo-data.mjs [--reset]           # 3 demo advertisers + ~4 weeks of history (logins in tools/seed/README.md)
@@ -48,6 +49,8 @@ node tools/seed/seed-demo-data.mjs [--reset]           # 3 demo advertisers + ~4
 - **Marketplaces (V4):** a publisher can be a marketplace. Its advertisers have `advertisers.marketplace_id` and only serve on its slots; advertisers with a NULL `marketplace_id` are self-serve and run anywhere. Role `MARKETPLACE_ADMIN` has `users.publisher_id`.
 - **Act-as:** a marketplace admin sends `X-Act-As-Advertiser: <id>`. `JwtAuthenticationFilter` checks that the advertiser is in the admin's marketplace, sets `advertiserId`, and adds `ROLE_ADVERTISER`, so campaign, creative and report code is unchanged. Read scope through `AuthenticatedUser.advertiserScope()`, never `isAdmin() ? null : advertiserId()`: an admin with no advertiser picked must get 403, not platform-wide data.
 - **Keys:** `/serve` requires `key` (the publisher's `publishable_key`, `pk_…`) and accepts an optional `advertiser` (`advertisers.sdk_key`, `ak_…`) that pins a slot to one advertiser. The SDK reads `data-key` and `data-adpulse-advertiser`. The seed sets The Daily Pulse to the fixed dev key `pk_test_dailypulse`.
+- **Per-placement reports:** `GET /api/v1/reports/placements?from&to[&campaignId]` reads the raw `impressions`/`clicks` tables, because the rollup has no slot. `clicks.slot_id` (V6) is written from the tracking token. Rows with a null `slot_id` (clicks that can't be traced to a slot) show as "Earlier clicks", never guessed. The dashboard's `PlacementsSection` is on the Dashboard (14 days) and Campaign detail (30 days); "Best CTR" needs at least 2 slots with 100+ impressions.
+- **Page de-dup:** `/serve` takes an optional `exclude=<creativeId,…>`. The demo site's `NativeAdCard` (in-feed slot `in-feed-card` 300×250, id 4 locally, created by the seed; override it with `VITE_ADPULSE_NATIVE_SLOT`) waits for the page's other slots through `lib/pageAds.ts` and excludes their creatives. It counts a viewable impression only (50% on screen for 1 s).
 
 ## Gotchas already hit
 - Spring Boot 4 autoconfigures a Jackson **3** `ObjectMapper`, but jjwt pulls in Jackson 2. Never `@Autowired` the classic `com.fasterxml` `ObjectMapper`; construct it directly.
@@ -57,6 +60,8 @@ node tools/seed/seed-demo-data.mjs [--reset]           # 3 demo advertisers + ~4
 - Dashboard UI is **Cult UI** (https://www.cult-ui.com), copied into `src/components/ui/` via `npx shadcn@latest add @cult-ui/<name>`. Theme tokens live in `src/styles/globals.css`. Patches made for Vite: removed a `next/image` import and replaced `<style jsx global>` with `<style>`; also defined the `fine-hover` custom variant Cult UI relies on. Several Halo components wrap themselves in `w-fit`/`w-max` shells, so stretch them from the caller (see `components/Select.tsx`).
 - Bold dark theme: `<html class="dark">` in `index.html`, near-black tokens in the `.dark` block of `globals.css`. Cult UI's pastel gradient glows are switched off by the "Bold & clear" layer at the end of `globals.css` (it hides `blur-*` blob layers, makes surfaces solid, and makes `HaloButton` solid white). Keep that layer when adding new Halo components. Status pills are plain Tailwind (`StatusBadge.tsx`).
 - `/error` must stay `permitAll`. Otherwise every real 400/403/404 is re-dispatched to `/error`, fails auth, and reaches the browser as a 401, which makes the dashboard silently log the user out. MockMvc doesn't do the error dispatch, so tests won't catch this.
+- `DispatcherType.ASYNC` must stay `permitAll`: the SSE live feed completes on an async re-dispatch that the JWT filter doesn't re-run, so requiring auth there logged an `AccessDenied ... response is already committed` stack every time a dashboard tab closed the stream.
+- Only an `ApiError` (<500) from the startup refresh may clear the session. A network error or 5xx (backend restarting) sets auth status `unreachable` and keeps the token; clearing on any error logged everyone out on each backend restart.
 - Browser automation: screenshot pixels and CSS pixels differ by about 1.22x, so click in screenshot coordinates. `target="_blank"` is blocked in the automated browser.
 
 ## Status (2026-12-20)
@@ -64,13 +69,24 @@ node tools/seed/seed-demo-data.mjs [--reset]           # 3 demo advertisers + ~4
 - The **JS SDK** (`adpulse-sdk/`) is verified end to end. It needs `data-key`; see "Keys" above.
 - **Marketplace admin:** sidebar layout, an advertiser switcher in the header, and the **SDK & keys** page (`/sdk`). Demo logins are in `tools/seed/README.md`; the marketplace admin is `meera.kapoor@dailypulse.test`.
 - Everything since the initial commits is **uncommitted**. Commit only when the user asks.
-- Still open: a UI for onboarding advertisers into a marketplace (today only the seed links them).
+- **Advertiser onboarding:** `POST /api/v1/marketplace/advertisers` (`MARKETPLACE_ADMIN` only; the marketplace id comes from the token). The body is a name plus an optional login email and password. Names are unique per marketplace, ignoring case. In the dashboard, `OnboardAdvertiserForm` appears in three places: the SDK & keys "Add advertiser" button, the switcher's "Add advertiser" item, and the first-run screen of a marketplace with no advertisers. It switches straight to the new advertiser.
+- **Managing advertisers:** every SDK & keys row has a "Manage" button that opens `ManageAdvertiserPanel`:
+  - **Login:** `PUT .../advertisers/{id}/login` creates the advertiser's login or resets its email and password.
+  - **Suspend / reactivate:** `PATCH .../advertisers/{id}/status`. The serving query skips advertisers that aren't `ACTIVE`, so suspending stops all of their ads at once.
+  - Another marketplace's id gets a 404.
+  - A reset signs the advertiser out everywhere. `users.token_version` (V5) is stamped into every JWT as `tv`, `changeCredentials` bumps it, and both `JwtAuthenticationFilter` (one PK read per authenticated call) and `/auth/refresh` refuse older tokens.
 
 ## Dashboard UI conventions
 - **One button:** `@/components/ui/button` (`Button`). Variant rule: `default` (solid white) for the main action of a view, `outline` for secondary actions, `ghost` for inline row actions, `destructive` for deletes. Use `size="sm"` in tables and `size="lg"` for page-level CTAs and form submits. Use `loading` and `loadingText` for pending states. `HaloButton` was removed for inconsistency, so don't reintroduce it.
 - **Everything clickable does something:** KPI tiles (`StatTile` takes `to` or `onClick` plus a `hint`), table rows open their item (action cells `stopPropagation`), code snippets and keys copy on click, and the sidebar marketplace card and logo link somewhere.
 - **`PipelineFlow`** (`components/PipelineFlow.tsx`) is AdPulse's version of Cult UI's Circuit Board: a chip, animated traces, and three clickable cards. It's used on the Dashboard, Campaign detail and SDK pages. Add it only to important views.
 - Content is full width (no `max-w-*` page container). Sections take an `id` for scroll-to links.
+- View changes: `RouteProgress` (top bar, only if a load takes >150 ms) + `ViewTransition` fade in `Layout.tsx`; `QueryState` loading is a delayed skeleton. Don't add per-page spinners.
+- **Charts:** one library (ApexCharts) and one component, `MetricChart`: a single metric on a real axis, chosen by KPI tiles (Dashboard) or a `SegmentedControl` (campaign Reports). Metric colours and formats live in `lib/metrics.ts`; `endsToday()` dashes today's partial point. Don't plot mixed units on one axis.
+- **Creatives** pick a **Size** (grouped from inventory slots), not free width/height: a size no slot uses never serves. Creative lists are image cards, not text rows.
+- New accounts (no campaigns) see `GettingStarted` instead of zero KPIs. Pages are `lazy()`-loaded in `App.tsx`.
+- Phone width matters: check every route at ~390px (no horizontal page scroll). `DataTable`'s wrapper is `relative` so sr-only header labels can't widen the page.
+- Deletes of saved data go through `ConfirmButton` (two clicks, disarms on blur or timeout; `variant` styles only the idle state); never `window.confirm`. Removing something not yet saved (a staged creative) is a plain one-click ghost button. Empty states pass `emptyArt` + `emptyAction` to `QueryState` so they never dead-end. `PageHeader` sets the tab title; each main view has a `LoopArt` illustration.
 
 ## Working style
 - The user builds module by module and verifies each step: run the tests, then do a real browser walkthrough.

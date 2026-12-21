@@ -413,6 +413,76 @@ publisher adds `<div data-adpulse-slot="…">` plus one `<script>` tag.
   - switching clears the query cache and remounts the pages
 - Tests: `MarketplaceAdminIntegrationTest` (4 tests), and the serving test now covers a missing or wrong key. 13 tests pass.
 
+## UX hardening pass (2026-12-20)
+
+Driven by TODOS.md ("keep roasting the site and make it simpler"). Each round was checked in the browser, including at 390px phone width.
+
+- **Two real bugs fixed:**
+  - Backend: the SSE live feed completes on an `ASYNC` re-dispatch, which the JWT filter doesn't re-run, so every closed dashboard tab logged an `AccessDenied ... response is already committed` stack. Fix: `dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()`.
+  - Dashboard: any startup-refresh failure cleared the session, so every backend restart logged everyone out. Now only a real rejection (`ApiError` < 500) signs out; a network error shows "can't reach the server, you're still signed in".
+- **Charts:** one library (Recharts removed) and one `MetricChart` showing one metric on a real axis; today's partial day is dashed.
+- **Bundle:** pages are lazy-loaded; the entry chunk went from 1.7 MB to 240 KB.
+- **Flows:**
+  - a getting-started checklist for brand-new accounts
+  - creatives pick a *Size* (from inventory) and are shown as image cards
+  - a bid larger than a budget is rejected in the form
+  - campaigns with no creatives can't be activated
+  - the edit page is form-only
+- **Sessions:** an expired session returns you to the page you were on (`?next=`, open-redirect safe); an explicit logout doesn't.
+- **Errors:** a "Try again" button that refetches every failed query.
+- **Accessibility:** skip link, named switcher items, every route checked for unnamed controls.
+- **Ads:** the demo site and the SDK lay a wrong-shaped image (a square photo in a 728×90 banner) beside the headline instead of shrinking or cropping it.
+- **Tests:** dashboard Vitest suite at 36 tests, backend at 17.
+
+## Marketplace advertiser onboarding (2026-12-22)
+
+- **Backend:** `POST /api/v1/marketplace/advertisers` (`OnboardAdvertiserRequest`: `name`, plus optional `loginEmail` and `loginPassword`). It is `@Transactional`, so a refused login also rolls back the advertiser row. Responses:
+  - 409 for a duplicate name in the marketplace (case-insensitive) or an email already in use
+  - 400 for an email with no password, or a blank name
+  - 403 for anyone who isn't a marketplace admin
+- **New constructor:** `Advertiser(name, status, marketplaceId)` replaces the SQL `UPDATE` the tests used to join a marketplace.
+- **Dashboard:** `OnboardAdvertiserForm` (RHF + Zod schema in `lib/onboardForm.ts`), with a "You run it / Give them a login" toggle. It's reachable from three places:
+  - the SDK & keys page
+  - the switcher's "Add advertiser" item
+  - the no-advertiser screen
+  On success, `addAdvertiser` in the AuthContext adds the advertiser to the switcher, starts acting as it, and opens the dashboard with its getting-started steps.
+- **Storefront (TODOS: "make the marketplace site more lively"):**
+  - a rotating promo strip
+  - a live festive-sale countdown
+  - staggered hero entrance with a slowly drifting photo
+  - scroll-reveal product cards
+  - a cart badge bump and an "Added to bag · View bag" toast
+  - a slide-in cart drawer
+  - an ad-slot shimmer and fade-in
+  All of it respects reduced motion.
+- **Managing advertisers:**
+  - **Bug fixed:** `/serve` never checked `advertisers.status`, so suspending an advertiser didn't stop its ads. The serving query now requires `adv.status = 'ACTIVE'`.
+  - **New endpoints:**
+    - `PATCH /api/v1/marketplace/advertisers/{id}/status`
+    - `PUT /api/v1/marketplace/advertisers/{id}/login` (creates the login, or resets it; the password is never returned)
+  - **Install response:** each advertiser now carries its `loginEmail`.
+  - **Dashboard:**
+    - the keys table has a Login column and a Manage panel (Suspend uses `ConfirmButton`)
+    - a banner shows on every page while you're viewing a suspended advertiser
+- **Sign out everywhere on reset:**
+  - V5 adds `users.token_version`; every JWT carries it as the `tv` claim, and `User.changeCredentials` bumps it.
+  - `JwtAuthenticationFilter` and `/auth/refresh` both refuse a stale version.
+  - The filter check costs one primary-key read per authenticated call. Without it, a reset user would keep working for up to the 15-minute access TTL. Public `/serve` and `/t/**` calls carry no token, so they never pay for it.
+  - Tokens minted before V5 have no `tv`, so they count as version 0 and keep working.
+- **Native in-feed ad on the storefront:**
+  - A sponsored product card in Mela's grid (third position), served from a new 300×250 slot `in-feed-card`. The seed creates it idempotently; it's id 4 locally.
+  - **Page de-dup:** each slot is its own highest-bid auction, so the card would have repeated the sidebar ad. `/serve` now takes `exclude` (creative ids already on the page). The card waits one task so every slot has registered in `lib/pageAds.ts`, then excludes their creatives.
+  - **Impressions:** counted only when the card is viewable (at least 50% on screen for 1 s), the same rule the SDK uses. With no fill, no card is shown.
+  - **Filters:** the card is a keyed grid sibling, so filtering doesn't remount or re-serve it.
+- **Per-placement reporting:**
+  - **V6:** `clicks.slot_id`, written from the tracking token on every click. Older rows were backfilled only where `request_id` matches an impression. Locally that covered 31 live clicks, not the seed's synthetic ones.
+  - **Endpoint:** `GET /api/v1/reports/placements`. It aggregates impressions and clicks separately and FULL OUTER JOINs them, so a slot with only clicks still shows. Leftover null-slot clicks appear as an "Earlier clicks" row, so totals still add up.
+  - **Seed:** history clicks now pick a slot the same way their impressions do.
+  - **Local DB:** the ~49k existing synthetic clicks were attributed by the seed's own rule (728×90 → slot 2, 300×250 → slot 3) with a one-off SQL, at the user's choice.
+  - **Dashboard:** `PlacementsSection` (share bar, Best CTR among slots with ≥100 impressions) on the Dashboard and Campaign detail.
+- **Gotcha:** `./mvnw -q compile` once reported success while `SecurityConfig` still called the old filter constructor, because the incremental build didn't recompile it. Use `clean compile` after changing a constructor.
+- **Tests:** backend 24 (7 new), dashboard 52 (16 new).
+
 ## Reference
 
 Published architecture diagram — module map, full database schema

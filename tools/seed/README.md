@@ -29,6 +29,11 @@ The seed gives the marketplace the fixed dev publishable key
 | Casa Verde Home (home decor) | `rohan.mehta@casaverde.test` | Festive Home Makeover (active) · Ergonomic Chair Clearance (budget exhausted) |
 | Nimbus Audio (consumer audio) | `ananya.iyer@nimbusaudio.test` | Nimbus Air Pro Launch (active) · BoomBox Mini Speaker (active) · New Year Audio Sale (draft, starts in 6 days) |
 
+**First-run account:** `firstrun.test@example.test` (same password) is a
+self-serve advertiser registered through the UI with no campaigns, for
+checking the empty / getting-started experience. It isn't created by the
+seed; register it again after a `--reset`.
+
 ## How the history is generated
 
 - Accounts, campaigns and creatives go through the real API. Creative images

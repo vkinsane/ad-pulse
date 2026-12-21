@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest'
+import type { PlacementMetric } from '../api/types'
+import { placementLabel, placementRows } from './placements'
+
+const slot = (slotId: number | null, impressions: number, ctrPercent: number): PlacementMetric => ({
+  slotId,
+  slotName: slotId == null ? null : `slot-${slotId}`,
+  width: 300,
+  height: 250,
+  siteName: 'The Daily Pulse',
+  impressions,
+  clicks: Math.round((impressions * ctrPercent) / 100),
+  spendMicros: 0,
+  ctrPercent,
+})
+
+describe('placementRows', () => {
+  it('gives each slot its share of impressions', () => {
+    const rows = placementRows([slot(2, 300, 1), slot(3, 100, 2)])
+    expect(rows.map((r) => r.share)).toEqual([75, 25])
+  })
+
+  it('marks the best CTR only among slots with enough impressions', () => {
+    // Slot 4 has a 50% CTR on 4 impressions: a fluke, not a winner.
+    const rows = placementRows([slot(2, 300, 1), slot(3, 200, 2.5), slot(4, 4, 50)])
+    expect(rows.filter((r) => r.best).map((r) => r.slotId)).toEqual([3])
+  })
+
+  it('names no winner when there is nothing to compare', () => {
+    expect(placementRows([slot(2, 500, 3)]).some((r) => r.best)).toBe(false)
+    expect(placementRows([]).length).toBe(0)
+  })
+
+  it('never crowns the unattributed bucket and handles zero impressions', () => {
+    const rows = placementRows([slot(null, 0, 0), slot(2, 0, 0)])
+    expect(rows.every((r) => !r.best && r.share === 0)).toBe(true)
+  })
+})
+
+describe('placementLabel', () => {
+  it('describes a slot by size and site, and explains the unattributed row', () => {
+    expect(placementLabel(slot(3, 1, 0))).toEqual({ name: 'slot-3', detail: '300×250 · The Daily Pulse' })
+    expect(placementLabel(slot(null, 0, 0)).name).toBe('Earlier clicks')
+  })
+})

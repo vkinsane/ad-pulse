@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { KeyRound, LayoutTemplate, ScrollText } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { Fragment, useEffect, useState } from 'react'
+import { Plus } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { PipelineFlow } from '../components/PipelineFlow'
 import { Button } from '@/components/ui/button'
 import { BASE_URL } from '../api/client'
@@ -8,11 +10,14 @@ import { install } from '../api/session'
 import type { InstallResponse } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { Avatar } from '../components/AdvertiserSwitcher'
-import { CodeBlock, KeyField } from '../components/CodeBlock'
+import { CodeBlock, CopyTextButton, KeyField } from '../components/CodeBlock'
 import { DataTable, Td, Th } from '../components/DataTable'
 import { PageHeader, Section } from '../components/Page'
 import { QueryState } from '../components/QueryState'
 import { cn } from '@/lib/utils'
+import { ArtInstall } from '../components/LoopArt'
+import { OnboardAdvertiserForm } from '../components/OnboardAdvertiserForm'
+import { ManageAdvertiserPanel } from '../components/ManageAdvertiserPanel'
 
 // Where the SDK file is hosted. Local dev serves adpulse-sdk/ on :5175.
 const SDK_URL = 'http://localhost:5175/adpulse.js'
@@ -28,6 +33,9 @@ function slotDiv(slot: Slot, advertiserKey?: string) {
   return `<div data-adpulse-slot="${slot.id}" data-width="${slot.width}" data-height="${slot.height}"${brand}></div>`
 }
 
+// Module-level so the ref callback keeps one identity and runs only when the form mounts.
+const scrollIntoViewOnMount = (el: HTMLElement | null) => el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+
 export function SdkPage() {
   const { advertiser, isMarketplaceAdmin, switchAdvertiser } = useAuth()
   const navigate = useNavigate()
@@ -39,16 +47,25 @@ export function SdkPage() {
   }
   const query = useQuery({ queryKey: ['sdk-install'], queryFn: install })
   const data = query.data
+  // The switcher's "Add advertiser" lands here with the form open. Keyed on location.key so it
+  // also opens when you're already on this page (no remount, so a useState initializer wouldn't rerun).
+  const location = useLocation()
+  const [adding, setAdding] = useState(false)
+  const [managing, setManaging] = useState<number | null>(null)
+  useEffect(() => {
+    if ((location.state as { add?: boolean } | null)?.add) setAdding(true)
+  }, [location.key, location.state])
 
   return (
     <>
       <PageHeader
+        art={<ArtInstall />}
         eyebrow="Install"
         title="SDK & keys"
         description={
           isMarketplaceAdmin
             ? 'Add one script tag to your marketplace, place slots where ads should show, and give each advertiser their own key for brand placements.'
-            : 'Your advertiser key, and the snippet that shows only your ads on your marketplace.'
+            : 'Your advertiser key, for slots that should show only your ads.'
         }
       />
       <QueryState isLoading={query.isLoading} error={query.error}>
@@ -98,7 +115,11 @@ export function SdkPage() {
                   </div>
                 </Section>
 
-                <Section id="slots" title="2. Place ad slots" description="Put a slot where the ad should appear. The SDK fills it and counts the impression once it's actually seen.">
+                <Section
+                  id="slots"
+                  title="2. Place ad slots"
+                  description="Put a slot where the ad should appear. The SDK fills it and counts the impression once it's actually seen."
+                >
                   {data.slots.length === 0 ? (
                     <p className="text-sm text-muted-foreground">This marketplace has no ad slots yet.</p>
                   ) : (
@@ -129,49 +150,127 @@ export function SdkPage() {
                   )}
                 </Section>
               </>
-            ) : (
-              <Section title="Self-serve advertiser" description="You aren't part of a marketplace, so your ads run on any publisher's slots. Publishers install the SDK with their own key.">
-                <p className="text-sm text-muted-foreground">Your advertiser key is below if a publisher asks for it.</p>
-              </Section>
-            )}
+            ) : null}
 
-            <Section
-              id="keys"
-              title={isMarketplaceAdmin ? '3. Advertiser keys' : 'Your advertiser key'}
-              description="Add an advertiser key to a slot to show only that advertiser's ads there, e.g. on their brand store page. It only works on this marketplace's slots."
-            >
-              <div className="space-y-4">
-                {data.advertisers.map((a) => {
-                  const current = a.id === advertiser?.id
-                  return (
-                    <div key={a.id} className={cn('space-y-3 rounded-lg border p-4', current && 'border-foreground/40 bg-secondary/40')}>
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <Avatar name={a.name} />
-                        <span className="font-semibold">{a.name}</span>
-                        {current && isMarketplaceAdmin && (
-                          <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground">
-                            Acting as
-                          </span>
-                        )}
-                        {a.status !== 'ACTIVE' && <span className="text-xs text-muted-foreground">{a.status.toLowerCase()}</span>}
-                        {isMarketplaceAdmin && !current && (
-                          <Button variant="outline" size="sm" className="ml-auto" onClick={() => actAs(a.id)}>
-                            Act as {a.name}
-                          </Button>
-                        )}
-                        {current && (
-                          <Button variant="outline" size="sm" className="ml-auto" onClick={() => navigate('/campaigns')}>
-                            View campaigns
-                          </Button>
-                        )}
-                      </div>
-                      <KeyField label="Advertiser key" value={a.sdkKey} />
-                      {data.slots[0] && <CodeBlock code={slotDiv(data.slots[0], a.sdkKey)} label={`Copy ${a.name} slot`} />}
-                    </div>
+            {isMarketplaceAdmin ? (
+              <Section
+                id="keys"
+                title="3. Advertiser keys"
+                description="Add an advertiser key to a slot to show only that advertiser's ads there, e.g. on their brand store page. It only works on this marketplace's slots."
+                action={
+                  !adding && data.advertisers.length > 0 && (
+                    <Button size="sm" onClick={() => setAdding(true)}>
+                      <Plus aria-hidden="true" />
+                      Add advertiser
+                    </Button>
                   )
-                })}
-              </div>
-            </Section>
+                }
+              >
+                <div className="space-y-4">
+                  {(adding || data.advertisers.length === 0) && (
+                    <div id="add-advertiser" ref={scrollIntoViewOnMount} className="rounded-xl border bg-background p-5">
+                      <h3 className="mb-4 font-heading text-base font-semibold">
+                        {data.advertisers.length === 0 ? 'Add your first advertiser' : 'Add an advertiser'}
+                      </h3>
+                      <OnboardAdvertiserForm onCancel={data.advertisers.length > 0 ? () => setAdding(false) : undefined} />
+                    </div>
+                  )}
+                  {data.slots[0] && data.advertisers[0] && (
+                    <CodeBlock code={slotDiv(data.slots[0], data.advertisers[0].sdkKey)} label="Copy example brand slot" />
+                  )}
+                  <DataTable>
+                    <thead>
+                      <tr>
+                        <Th>Advertiser</Th>
+                        <Th>Key</Th>
+                        <Th>Login</Th>
+                        <Th>
+                          <span className="sr-only">Actions</span>
+                        </Th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.advertisers.map((a) => {
+                        const current = a.id === advertiser?.id
+                        const open = managing === a.id
+                        return (
+                          <Fragment key={a.id}>
+                          <tr className={cn('border-b last:border-0', current && 'bg-secondary/40')}>
+                            <Td>
+                              <span className="flex items-center gap-2.5 whitespace-nowrap">
+                                <Avatar name={a.name} className="size-6 text-[10px]" />
+                                <span className="font-medium">{a.name}</span>
+                                {current && isMarketplaceAdmin && (
+                                  <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground">
+                                    Acting as
+                                  </span>
+                                )}
+                                {a.status === 'SUSPENDED' && (
+                                  <span className="rounded-full border border-amber-500/40 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-amber-400">
+                                    Suspended
+                                  </span>
+                                )}
+                              </span>
+                            </Td>
+                            <Td className="w-full">
+                              <code className="font-mono text-[13px] text-muted-foreground">{a.sdkKey}</code>
+                            </Td>
+                            <Td className="whitespace-nowrap text-sm">
+                              {a.loginEmail ?? <span className="text-muted-foreground">You run it</span>}
+                            </Td>
+                            <Td>
+                              <span className="flex justify-end gap-2">
+                                <CopyTextButton text={a.sdkKey} label={`Copy ${a.name} key`}>
+                                  Key
+                                </CopyTextButton>
+                                {data.slots[0] && (
+                                  <CopyTextButton text={slotDiv(data.slots[0], a.sdkKey)} label={`Copy ${a.name} slot snippet`}>
+                                    Slot
+                                  </CopyTextButton>
+                                )}
+                                {isMarketplaceAdmin && !current && (
+                                  <Button variant="outline" size="sm" onClick={() => actAs(a.id)}>
+                                    Act as
+                                  </Button>
+                                )}
+                                <Button variant="ghost" size="sm" aria-expanded={open} onClick={() => setManaging(open ? null : a.id)}>
+                                  {open ? 'Close' : 'Manage'}
+                                </Button>
+                              </span>
+                            </Td>
+                          </tr>
+                          {open && (
+                            <tr className="border-b bg-background/60">
+                              <td colSpan={4} className="px-4 py-5">
+                                <ManageAdvertiserPanel advertiser={a} />
+                              </td>
+                            </tr>
+                          )}
+                          </Fragment>
+                        )
+                      })}
+                    </tbody>
+                  </DataTable>
+                </div>
+              </Section>
+            ) : (
+              data.advertisers[0] && (
+                <Section
+                  id="keys"
+                  title="Your advertiser key"
+                  description={
+                    data.marketplace
+                      ? `Add it to a ${data.marketplace.name} slot to show only your ads there, e.g. on your brand page.`
+                      : "You're a self-serve advertiser: your ads run on any publisher's slots without a key. Share it with a publisher who wants a slot to show only your ads."
+                  }
+                >
+                  <div className="space-y-4">
+                    <KeyField label="Advertiser key" value={data.advertisers[0].sdkKey} />
+                    {data.slots[0] && <CodeBlock code={slotDiv(data.slots[0], data.advertisers[0].sdkKey)} label="Copy brand slot" />}
+                  </div>
+                </Section>
+              )
+            )}
           </div>
         )}
       </QueryState>

@@ -53,13 +53,13 @@ public class TrackingWriteRepository {
         );
     }
 
-    public void insertClick(UUID requestId, Long campaignId, Long creativeId, Instant clickedAt, long costMicros) {
+    public void insertClick(UUID requestId, Long campaignId, Long creativeId, Long slotId, Instant clickedAt, long costMicros) {
         jdbcTemplate.update(
                 """
-                INSERT INTO clicks (request_id, campaign_id, creative_id, clicked_at, cost_micros)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO clicks (request_id, campaign_id, creative_id, slot_id, clicked_at, cost_micros)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """,
-                requestId, campaignId, creativeId, Timestamp.from(clickedAt), costMicros
+                requestId, campaignId, creativeId, slotId, Timestamp.from(clickedAt), costMicros
         );
     }
 }

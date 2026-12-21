@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate, useParams } from 'react-router-dom'
-import { z } from 'zod'
 import { createCampaign, getCampaign, updateCampaign } from '../api/campaigns'
 import { createCreative } from '../api/creatives'
 import { ApiError } from '../api/client'
@@ -17,30 +16,9 @@ import { Button } from '@/components/ui/button'
 import { HaloInput } from '@/components/ui/halo-input'
 import { StagedCreativeEditor } from '../components/StagedCreativeEditor'
 import { DEVICE_OPTIONS, HOUR_OPTIONS } from '../lib/targetingOptions'
-import { RUPEES_PATTERN, microsToRupees, rupeesToMicros } from '../lib/money'
-
-const rupeesField = z
-  .string()
-  .regex(RUPEES_PATTERN, 'Enter an amount like 19.99')
-  .refine((v) => Number(v) > 0, 'Must be greater than 0')
-
-const schema = z
-  .object({
-    name: z.string().min(1, 'Required'),
-    bidRupees: rupeesField,
-    dailyBudgetRupees: rupeesField,
-    totalBudgetRupees: rupeesField,
-    startAt: z.string().min(1, 'Required'),
-    endAt: z.string().min(1, 'Required'),
-    cities: z.string().optional(),
-    devices: z.string().optional(),
-    hours: z.string().optional(),
-  })
-  .refine((v) => new Date(v.endAt) > new Date(v.startAt), {
-    message: 'End must be after start',
-    path: ['endAt'],
-  })
-type FormValues = z.infer<typeof schema>
+import { microsToRupees, rupeesToMicros } from '../lib/money'
+import { campaignSchema, type CampaignFormValues as FormValues } from '../lib/campaignForm'
+import { ArtCompose } from '../components/LoopArt'
 
 /** ISO "Z" instant -> value a <input type="datetime-local"> wants, in local time. */
 function instantToLocalInput(iso: string): string {
@@ -95,7 +73,16 @@ export function CampaignFormPage() {
     watch,
     setValue,
     formState: { errors, isSubmitting },
-  } = useForm<FormValues>({ resolver: zodResolver(schema) })
+  } = useForm<FormValues>({
+    resolver: zodResolver(campaignSchema),
+    // New campaigns start now and run 30 days, so nobody has to fight two date pickers to get going.
+    defaultValues: isEdit
+      ? undefined
+      : {
+          startAt: instantToLocalInput(new Date().toISOString()),
+          endAt: instantToLocalInput(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()),
+        },
+  })
 
   useEffect(() => {
     if (existing) {
@@ -141,7 +128,7 @@ export function CampaignFormPage() {
       navigate(`/campaigns/${campaign.id}`)
     },
     onError: (err) => {
-      setFormError(err instanceof ApiError ? err.problem.detail ?? err.message : 'Save failed')
+      setFormError(err instanceof ApiError ? (err.problem.detail ?? err.message) : 'Save failed')
     },
   })
 
@@ -170,10 +157,12 @@ export function CampaignFormPage() {
   if (createdCampaignId) {
     return (
       <div className="space-y-6">
-        <PageHeader eyebrow="Campaign" title={existing?.name ?? 'Campaign created'} />
+        <PageHeader art={<ArtCompose />} eyebrow="Campaign" title={existing?.name ?? 'Campaign created'} />
         {formError && <FormError>{formError}</FormError>}
         <CreativesSection campaignId={createdCampaignId} />
-        <Button size="lg" onClick={() => navigate(`/campaigns/${createdCampaignId}`)}>Continue to campaign →</Button>
+        <Button size="lg" onClick={() => navigate(`/campaigns/${createdCampaignId}`)}>
+          Continue to campaign →
+        </Button>
       </div>
     )
   }
@@ -181,40 +170,49 @@ export function CampaignFormPage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        art={<ArtCompose />}
         eyebrow={isEdit ? 'Campaign' : 'Create'}
         title={isEdit ? 'Edit campaign' : 'New campaign'}
-        description="Bid, budget, schedule and who sees it."
+        description={
+          isEdit
+            ? 'Change the budget, schedule or who sees it. Creatives are managed on the campaign page.'
+            : 'Set the budget, add your ads, then create.'
+        }
       />
 
-      <form className="space-y-6" onSubmit={handleSubmit(onSubmit)}>
-        <Section title="Basics">
-          <FormField label="Name" error={errors.name?.message}>
-            <HaloInput type="text" {...register('name')} />
-          </FormField>
-        </Section>
-
-        <Section title="Bid & budget" description="Cost per click, and the caps that stop spend.">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <FormField label="Bid (₹ per click)" error={errors.bidRupees?.message}>
-              <HaloInput type="text" inputMode="decimal" placeholder="0.50" {...register('bidRupees')} />
-            </FormField>
-            <FormField label="Daily budget (₹)" error={errors.dailyBudgetRupees?.message}>
-              <HaloInput type="text" inputMode="decimal" placeholder="500.00" {...register('dailyBudgetRupees')} />
-            </FormField>
-            <FormField label="Total budget (₹)" error={errors.totalBudgetRupees?.message}>
-              <HaloInput type="text" inputMode="decimal" placeholder="10000.00" {...register('totalBudgetRupees')} />
-            </FormField>
-          </div>
-        </Section>
-
-        <Section title="Schedule">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Start" error={errors.startAt?.message}>
-              <HaloInput type="datetime-local" {...register('startAt')} />
-            </FormField>
-            <FormField label="End" error={errors.endAt?.message}>
-              <HaloInput type="datetime-local" {...register('endAt')} />
-            </FormField>
+      <form id="campaign-form" className="space-y-6" onSubmit={handleSubmit(onSubmit)}>
+        <Section title="Campaign" description="What it's called, what a click costs, the caps that stop spend, and when it runs.">
+          <div className="grid gap-4 sm:grid-cols-6">
+            <div className="sm:col-span-6">
+              <FormField label="Name" error={errors.name?.message}>
+                <HaloInput type="text" placeholder="Winter Sale 2026" {...register('name')} />
+              </FormField>
+            </div>
+            <div className="sm:col-span-2">
+              <FormField label="Bid (₹ per click)" error={errors.bidRupees?.message}>
+                <HaloInput type="text" inputMode="decimal" placeholder="0.50" {...register('bidRupees')} />
+              </FormField>
+            </div>
+            <div className="sm:col-span-2">
+              <FormField label="Daily budget (₹)" error={errors.dailyBudgetRupees?.message}>
+                <HaloInput type="text" inputMode="decimal" placeholder="500.00" {...register('dailyBudgetRupees')} />
+              </FormField>
+            </div>
+            <div className="sm:col-span-2">
+              <FormField label="Total budget (₹)" error={errors.totalBudgetRupees?.message}>
+                <HaloInput type="text" inputMode="decimal" placeholder="10000.00" {...register('totalBudgetRupees')} />
+              </FormField>
+            </div>
+            <div className="sm:col-span-3">
+              <FormField label="Starts" error={errors.startAt?.message}>
+                <HaloInput type="datetime-local" {...register('startAt')} />
+              </FormField>
+            </div>
+            <div className="sm:col-span-3">
+              <FormField label="Ends" error={errors.endAt?.message}>
+                <HaloInput type="datetime-local" {...register('endAt')} />
+              </FormField>
+            </div>
           </div>
         </Section>
 
@@ -232,26 +230,34 @@ export function CampaignFormPage() {
                 countNoun="devices"
               />
             </FormField>
-            <FormField label="Hourly ad slots">
+            <FormField label="Hours of day">
               <MultiSelectDropdown
                 options={HOUR_OPTIONS}
                 value={parseHours(watch('hours'))}
                 onChange={(hours) => setValue('hours', hours.join(', '), { shouldDirty: true })}
                 allLabel="All hours"
-                countNoun="hourly slots"
+                countNoun="hours"
               />
             </FormField>
           </div>
         </Section>
-
-        {formError && <FormError>{formError}</FormError>}
-        <Button type="submit" size="lg" loading={isSubmitting || mutation.isPending} loadingText="Saving…">
-          {isEdit ? 'Save changes' : 'Create campaign'}
-        </Button>
       </form>
 
+      {/* Creatives come before the submit button, so a new campaign isn't created without its ads.
+          The editor has its own <form>, so the button reaches the main one via the form attribute. */}
       {!isEdit && <StagedCreativeEditor value={stagedCreatives} onChange={setStagedCreatives} />}
-      {isEdit && <CreativesSection campaignId={Number(id)} />}
+
+      <div className="space-y-3">
+        {formError && <FormError>{formError}</FormError>}
+        <div className="flex gap-2">
+          <Button type="submit" form="campaign-form" size="lg" loading={isSubmitting || mutation.isPending} loadingText="Saving…">
+            {isEdit ? 'Save changes' : 'Create campaign'}
+          </Button>
+          <Button type="button" variant="outline" size="lg" onClick={() => navigate(isEdit ? `/campaigns/${id}` : '/campaigns')}>
+            Cancel
+          </Button>
+        </div>
+      </div>
     </div>
   )
 }
