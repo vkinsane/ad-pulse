@@ -33,6 +33,10 @@ function slotDiv(slot: Slot, advertiserKey?: string) {
   return `<div data-adpulse-slot="${slot.id}" data-width="${slot.width}" data-height="${slot.height}"${brand}></div>`
 }
 
+function nativeDiv(slot: Slot) {
+  return `<div data-adpulse-slot="${slot.id}" data-adpulse-format="native"></div>`
+}
+
 // Module-level so the ref callback keeps one identity and runs only when the form mounts.
 const scrollIntoViewOnMount = (el: HTMLElement | null) => el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 
@@ -147,6 +151,17 @@ export function SdkPage() {
                         ))}
                       </tbody>
                     </DataTable>
+                  )}
+                  {data.slots.length > 0 && (
+                    <div className="mt-5 space-y-2">
+                      <p className="text-sm text-muted-foreground">
+                        <span className="font-medium text-foreground">In a feed of products or stories?</span> Add{' '}
+                        <code className="font-mono text-xs">data-adpulse-format="native"</code> to show the ad as a card in your own font
+                        and colours, sized by its grid cell. It disappears when there's no ad, so the feed never gets a gap. Ads never
+                        repeat on one page either way.
+                      </p>
+                      <CodeBlock code={nativeDiv(data.slots.find((slot) => /feed|native/i.test(slot.name)) ?? data.slots[0])} />
+                    </div>
                   )}
                 </Section>
               </>

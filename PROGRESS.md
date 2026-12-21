@@ -480,6 +480,11 @@ Driven by TODOS.md ("keep roasting the site and make it simpler"). Each round wa
   - **Seed:** history clicks now pick a slot the same way their impressions do.
   - **Local DB:** the ~49k existing synthetic clicks were attributed by the seed's own rule (728×90 → slot 2, 300×250 → slot 3) with a one-off SQL, at the user's choice.
   - **Dashboard:** `PlacementsSection` (share bar, Best CTR among slots with ≥100 impressions) on the Dashboard and Campaign detail.
+- **SDK 1.1.0: page de-dup and native format:**
+  - **De-dup:** requests are serialised through one promise queue so each can send `exclude=` the creatives already served on the page. Parallel requests would race and pick the same top bid. Each request has a 5 s AbortController deadline so a hung one can't stall the queue. Fixed-size slots go first and native last, because native fits anything.
+  - **Native:** `data-adpulse-format="native"` renders a card (image, Sponsored label, headline, "Learn more") that inherits the host's font and colour, and hides itself (`display:none`) on no fill.
+  - **Verified in the browser:** on the example page, slots 2, 3 and 4 requested one after another with `exclude` going from empty to `45` to `45,46`, and showed three different ads. A native slot pinned to a non-existent advertiser key hid itself.
+  - **Dashboard:** the SDK & keys page now shows a native snippet, using the slot named for feeds.
 - **Marketplace report (`/marketplace`):**
   - **Shows:** revenue, impressions, clicks and CTR for the last 14 days, a per-slot table (`PlacementTable`, now split out of `PlacementsSection`), and revenue by advertiser with "Act as" for the marketplace's own advertisers.
   - **Backend:** `byPlacement` gained a `publisherId` filter; `byAdvertiserOnPublisher` is new.
