@@ -155,11 +155,19 @@ export interface SlotFill {
   filled: number
 }
 
+export interface DailyFill {
+  day: string
+  requests: number
+  filled: number
+}
+
 export interface MarketplaceReport {
   slots: PlacementMetric[]
   advertisers: AdvertiserDelivery[]
   /** Every slot of the marketplace, including ones never asked for an ad. */
   fill: SlotFill[]
+  /** One row per day in range, zeros included. */
+  fillDaily: DailyFill[]
 }
 
 export interface CreativeMetric {

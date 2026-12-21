@@ -1,4 +1,4 @@
-import type { PlacementMetric, SlotFill } from '../api/types'
+import type { DailyFill, PlacementMetric, SlotFill } from '../api/types'
 
 export interface PlacementRow extends PlacementMetric {
   /** Percent of all impressions in the table, for the share bar. */
@@ -42,4 +42,13 @@ export function withUnfilledSlots(metrics: PlacementMetric[], fill: SlotFill[], 
     .filter((f) => f.requests > 0 && !shown.has(f.slotId))
     .map((f) => ({ slotId: f.slotId, slotName: f.slotName, width: f.width, height: f.height, siteName, impressions: 0, clicks: 0, spendMicros: 0, ctrPercent: 0 }))
   return [...metrics, ...missing]
+}
+
+/**
+ * Fill rate per day for the trend chart. A day with no requests is null, not 0%: nothing was asked,
+ * so nothing went unfilled, and a 0 would draw a false crash (the chart leaves a gap instead).
+ */
+export function dailyFillSeries(days: DailyFill[]): { days: string[]; rates: (number | null)[]; hasData: boolean } {
+  const rates = days.map((d) => fillRate(d.requests, d.filled))
+  return { days: days.map((d) => d.day), rates, hasData: rates.some((r) => r != null) }
 }

@@ -397,7 +397,21 @@ if (sql.length > 1) {
     -- sidebar, so existing creatives fill it; /serve's exclude keeps the two from showing the same ad.
     INSERT INTO ad_slots (publisher_id, name, width, height)
       SELECT ${marketplaceId}, 'in-feed-card', 300, 250
-      WHERE NOT EXISTS (SELECT 1 FROM ad_slots WHERE publisher_id = ${marketplaceId} AND name = 'in-feed-card');`)
+      WHERE NOT EXISTS (SELECT 1 FROM ad_slots WHERE publisher_id = ${marketplaceId} AND name = 'in-feed-card');
+    -- Fill-rate history (V7 counts requests only from then on). Filled = the day's backfilled
+    -- impressions on the slot; requests = filled / a daily rate of 90-97%, with a three-day dip to
+    -- ~72% (8-10 days ago) so the Marketplace chart shows the kind of drop it exists to catch.
+    -- Past days only and DO NOTHING on conflict, so real counts (today's, or any) are never overwritten.
+    INSERT INTO slot_requests_daily (slot_id, day, requests, filled)
+      SELECT slot_id, day,
+             CEIL(filled / (CASE WHEN day BETWEEN CURRENT_DATE - 10 AND CURRENT_DATE - 8 THEN 0.70 ELSE 0.90 END
+                            + (ABS(HASHTEXT(slot_id || ':' || day)) % 8) / 100.0))::bigint,
+             filled
+      FROM (SELECT i.slot_id, i.served_at::date AS day, COUNT(*) AS filled
+            FROM impressions i JOIN ad_slots s ON s.id = i.slot_id AND s.publisher_id = ${marketplaceId}
+            WHERE i.served_at < CURRENT_DATE
+            GROUP BY i.slot_id, i.served_at::date) delivered
+      ON CONFLICT (slot_id, day) DO NOTHING;`)
   summary.push(`The Daily Pulse marketplace: admin ${MARKETPLACE_ADMIN_EMAIL}, ${ADVERTISERS.length} advertisers`)
 }
 

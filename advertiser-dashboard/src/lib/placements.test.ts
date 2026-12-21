@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlacementMetric } from '../api/types'
-import { fillRate, placementLabel, placementRows, withUnfilledSlots } from './placements'
+import { dailyFillSeries, fillRate, placementLabel, placementRows, withUnfilledSlots } from './placements'
 
 const slot = (slotId: number | null, impressions: number, ctrPercent: number): PlacementMetric => ({
   slotId,
@@ -60,5 +60,22 @@ describe('fill rate', () => {
     const merged = withUnfilledSlots([slot(2, 9, 1)], fill, 'The Daily Pulse')
     expect(merged.map((m) => m.slotId)).toEqual([2, 4])
     expect(merged[1]).toMatchObject({ slotName: 'in-feed', impressions: 0, siteName: 'The Daily Pulse' })
+  })
+})
+
+describe('daily fill series', () => {
+  it('leaves days with no requests as gaps rather than 0%', () => {
+    const series = dailyFillSeries([
+      { day: '2026-12-20', requests: 0, filled: 0 },
+      { day: '2026-12-21', requests: 4, filled: 3 },
+      { day: '2026-12-22', requests: 10, filled: 10 },
+    ])
+    expect(series.days).toEqual(['2026-12-20', '2026-12-21', '2026-12-22'])
+    expect(series.rates).toEqual([null, 75, 100])
+    expect(series.hasData).toBe(true)
+  })
+
+  it('has no data when nothing was requested', () => {
+    expect(dailyFillSeries([{ day: '2026-12-22', requests: 0, filled: 0 }]).hasData).toBe(false)
   })
 })

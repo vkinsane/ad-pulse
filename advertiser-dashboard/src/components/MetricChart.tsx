@@ -20,7 +20,8 @@ export function MetricChart({
   height = 300,
 }: {
   labels: string[]
-  data: number[]
+  /** null = no value that day; drawn as a gap. */
+  data: (number | null)[]
   name: string
   /** Hex (ApexCharts can't resolve CSS variables). */
   color: string
@@ -38,7 +39,16 @@ export function MetricChart({
     fill: { type: 'gradient', gradient: { shadeIntensity: 0, opacityFrom: 0.25, opacityTo: 0, stops: [0, 100] } },
     forecastDataPoints: partialLast ? { count: 1, dashArray: 5, strokeWidth: 2.5 } : undefined,
     dataLabels: { enabled: false },
-    markers: { size: 0, hover: { size: 4 } },
+    // A point with gaps on both sides draws no line, so it would be invisible without its own marker.
+    markers: {
+      size: 0,
+      hover: { size: 4 },
+      discrete: data.flatMap((v, i) =>
+        v != null && data[i - 1] == null && data[i + 1] == null
+          ? [{ seriesIndex: 0, dataPointIndex: i, fillColor: color, strokeColor: color, size: 4 }]
+          : [],
+      ),
+    },
     grid: { borderColor: GRID, xaxis: { lines: { show: false } } },
     xaxis: {
       categories: labels,

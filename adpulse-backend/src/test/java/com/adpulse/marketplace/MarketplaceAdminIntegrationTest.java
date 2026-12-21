@@ -528,6 +528,11 @@ class MarketplaceAdminIntegrationTest {
                 .findFirst().orElseThrow();
         assertThat(row.get("requests").asLong()).isEqualTo(3);
         assertThat(row.get("filled").asLong()).isEqualTo(2);
+        // The daily series covers the whole range (one day here) and includes this test's requests.
+        var daily = objectMapper.readTree(json).get("fillDaily");
+        assertThat(daily.size()).isEqualTo(1);
+        assertThat(daily.get(0).get("day").asText()).isEqualTo(today);
+        assertThat(daily.get(0).get("requests").asLong()).isGreaterThanOrEqualTo(3);
         // Every slot of the marketplace is listed, even one never asked for an ad.
         assertThat(fill.size()).isEqualTo(adSlotRepository.findAllByPublisherId(marketplace.getId()).size());
     }

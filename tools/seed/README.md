@@ -45,6 +45,11 @@ seed; register it again after a `--reset`.
   ±12% noise, and a CTR for each creative (about 1.7–3.1%). Clicks cost the
   bid and are capped by the daily and total budgets, so the clearance campaign
   runs out of budget.
+- Fill-rate history (`slot_requests_daily`) is derived from the backfilled
+  impressions: requests = impressions ÷ a 90–97% daily fill rate, with a
+  three-day dip to about 72% eight to ten days back. It only fills past days
+  that have no row yet, so re-running the seed never touches real counts.
+  `SEED_TRAFFIC=0` re-runs it without sending live traffic.
 - Days are IST calendar dates, matching the app. Event times stay between
   00:30 and 18:00 UTC, which is the same date in UTC (rollup) and IST
   (pacing ledger).

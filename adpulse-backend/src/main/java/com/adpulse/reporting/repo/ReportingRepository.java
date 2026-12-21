@@ -5,6 +5,7 @@ import com.adpulse.reporting.domain.DailyMetric;
 import com.adpulse.reporting.domain.LiveMetric;
 import com.adpulse.reporting.domain.OverviewMetric;
 import com.adpulse.reporting.domain.AdvertiserDelivery;
+import com.adpulse.reporting.domain.DailyFill;
 import com.adpulse.reporting.domain.PlacementMetric;
 import com.adpulse.reporting.domain.SlotFill;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -217,6 +218,25 @@ public class ReportingRepository {
         ),
                 fromDate, toDate, advertiserId, advertiserId, campaignId, campaignId, publisherId, publisherId,
                 fromDate, toDate, advertiserId, advertiserId, campaignId, campaignId, publisherId, publisherId);
+    }
+
+    /**
+     * One row per day in range across all the publisher's slots. generate_series fills in days with
+     * no rows, so a day the ad server was down shows as 0 requests rather than vanishing from the chart.
+     */
+    public List<DailyFill> fillDaily(Long publisherId, LocalDate from, LocalDate to) {
+        String sql = """
+                SELECT d::date AS day,
+                       COALESCE(SUM(r.requests), 0) AS requests, COALESCE(SUM(r.filled), 0) AS filled
+                FROM generate_series(?::date, ?::date, interval '1 day') d
+                LEFT JOIN slot_requests_daily r ON r.day = d::date
+                     AND r.slot_id IN (SELECT id FROM ad_slots WHERE publisher_id = ?)
+                GROUP BY d
+                ORDER BY d
+                """;
+        return jdbcTemplate.query(sql, (rs, rowNum) -> new DailyFill(
+                rs.getDate("day").toLocalDate(), rs.getLong("requests"), rs.getLong("filled")
+        ), Date.valueOf(from), Date.valueOf(to), publisherId);
     }
 
     /** Every slot of the publisher, with its request and fill counts in range (zeros if never asked). */

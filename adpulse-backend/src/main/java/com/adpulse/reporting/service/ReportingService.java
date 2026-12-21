@@ -58,7 +58,8 @@ public class ReportingService {
         return new MarketplaceReport(
                 reportingRepository.byPlacement(null, null, publisherId, from, to),
                 reportingRepository.byAdvertiserOnPublisher(publisherId, from, to),
-                reportingRepository.fillBySlot(publisherId, from, to)
+                reportingRepository.fillBySlot(publisherId, from, to),
+                reportingRepository.fillDaily(publisherId, from, to)
         );
     }
 

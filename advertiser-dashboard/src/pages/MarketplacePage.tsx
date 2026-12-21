@@ -11,10 +11,11 @@ import { PlacementTable } from '../components/PlacementsSection'
 import { QueryState } from '../components/QueryState'
 import { StatTile } from '../components/StatTile'
 import { Button } from '@/components/ui/button'
-import { daysAgo, toDateParam } from '../lib/dates'
+import { daysAgo, shortDay, toDateParam } from '../lib/dates'
 import { count } from '../lib/metrics'
 import { formatMicros, formatRupees } from '../lib/money'
-import { fillRate, withUnfilledSlots } from '../lib/placements'
+import { dailyFillSeries, fillRate, withUnfilledSlots } from '../lib/placements'
+import { MetricChart } from '../components/MetricChart'
 
 const RANGE_DAYS = 14
 const scrollToId = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -41,6 +42,7 @@ export function MarketplacePage() {
   }
   const ctr = totals && totals.impressions > 0 ? Math.round((totals.clicks / totals.impressions) * 10000) / 100 : 0
   const requests = data?.fill.reduce((sum, f) => sum + f.requests, 0) ?? 0
+  const trend = data ? dailyFillSeries(data.fillDaily) : null
   const overallFill = fillRate(requests, data?.fill.reduce((sum, f) => sum + f.filled, 0) ?? 0)
   const topRevenue = Math.max(1, ...(data?.advertisers.map((a) => a.spendMicros) ?? []))
 
@@ -70,11 +72,40 @@ export function MarketplacePage() {
                 format={(v) => (overallFill == null ? '–' : `${v}%`)}
                 precision={1}
                 icon={<IconCursorClick />}
-                onClick={() => scrollToId('slots')}
-                hint={overallFill == null ? 'No ad requests recorded yet' : `${count(requests)} ad requests; fill by slot`}
+                onClick={() => scrollToId('fill-trend')}
+                hint={overallFill == null ? 'No ad requests recorded yet' : `${count(requests)} ad requests; fill over time`}
               />
               <StatTile label="CTR" value={ctr} format={(v) => `${v}%`} precision={2} icon={<IconTrendUp />} onClick={() => scrollToId('slots')} hint="CTR by slot" />
             </div>
+
+            <Section
+              id="fill-trend"
+              title="Fill rate over time"
+              description="Share of ad requests that got an ad, per day. A drop means demand isn't keeping up: campaigns ran out of budget, paused, or don't target these slots. Today is still in progress (dashed)."
+            >
+              {trend?.hasData ? (
+                <MetricChart
+                  labels={trend.days.map(shortDay)}
+                  data={trend.rates}
+                  name="Fill rate"
+                  color="#34d399"
+                  format={(v) => `${v}%`}
+                  partialLast
+                  height={220}
+                />
+              ) : null}
+              {trend?.hasData && trend.rates.filter((r) => r != null).length < 3 && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Request counting started on {shortDay(trend.days[trend.rates.findIndex((r) => r != null)])}, so earlier days are
+                  blank rather than 0%.
+                </p>
+              )}
+              {!trend?.hasData && (
+                <p className="text-sm text-muted-foreground">
+                  No ad requests recorded in this range yet. Request counting started with this release, so older days stay empty.
+                </p>
+              )}
+            </Section>
 
             <Section
               id="slots"
