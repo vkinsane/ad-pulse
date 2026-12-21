@@ -4,7 +4,9 @@ import com.adpulse.reporting.domain.CreativeMetric;
 import com.adpulse.reporting.domain.DailyMetric;
 import com.adpulse.reporting.domain.LiveMetric;
 import com.adpulse.reporting.domain.OverviewMetric;
+import com.adpulse.reporting.domain.AdvertiserDelivery;
 import com.adpulse.reporting.domain.PlacementMetric;
+import com.adpulse.reporting.domain.SlotFill;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -158,18 +160,21 @@ public class ReportingRepository {
      * Impressions, clicks and spend per ad slot. Read from the raw tables, not the rollup: the
      * rollup is per creative and day, with no slot. Impressions and clicks are aggregated separately
      * and FULL OUTER JOINed, so a slot with clicks but no impressions in range still shows up.
-     * advertiserId null = platform-wide; campaignId narrows it to one campaign.
+     * Each filter is optional (null = no filter): advertiserId, campaignId, and publisherId, which
+     * keeps only that site's slots (a marketplace's view across all its advertisers).
      */
-    public List<PlacementMetric> byPlacement(Long advertiserId, Long campaignId, LocalDate from, LocalDate to) {
+    public List<PlacementMetric> byPlacement(Long advertiserId, Long campaignId, Long publisherId, LocalDate from, LocalDate to) {
         String scope = """
                 AND (?::bigint IS NULL OR camp.advertiser_id = ?)
                 AND (?::bigint IS NULL OR camp.id = ?)
+                AND (?::bigint IS NULL OR slot.publisher_id = ?)
                 """;
         String sql = """
                 WITH imp AS (
                     SELECT i.slot_id, COUNT(*) AS impressions
                     FROM impressions i
                     JOIN campaigns camp ON camp.id = i.campaign_id
+                    JOIN ad_slots slot ON slot.id = i.slot_id
                     WHERE i.served_at >= ?::date AND i.served_at < ?::date + 1
                     """ + scope + """
                     GROUP BY i.slot_id
@@ -177,6 +182,7 @@ public class ReportingRepository {
                     SELECT k.slot_id, COUNT(*) AS clicks, SUM(k.cost_micros) AS spend_micros
                     FROM clicks k
                     JOIN campaigns camp ON camp.id = k.campaign_id
+                    LEFT JOIN ad_slots slot ON slot.id = k.slot_id
                     WHERE k.clicked_at >= ?::date AND k.clicked_at < ?::date + 1
                     """ + scope + """
                     GROUP BY k.slot_id
@@ -209,8 +215,68 @@ public class ReportingRepository {
                 rs.getLong("spend_micros"),
                 rs.getBigDecimal("ctr_percent")
         ),
-                fromDate, toDate, advertiserId, advertiserId, campaignId, campaignId,
-                fromDate, toDate, advertiserId, advertiserId, campaignId, campaignId);
+                fromDate, toDate, advertiserId, advertiserId, campaignId, campaignId, publisherId, publisherId,
+                fromDate, toDate, advertiserId, advertiserId, campaignId, campaignId, publisherId, publisherId);
+    }
+
+    /** Every slot of the publisher, with its request and fill counts in range (zeros if never asked). */
+    public List<SlotFill> fillBySlot(Long publisherId, LocalDate from, LocalDate to) {
+        String sql = """
+                SELECT s.id, s.name, s.width, s.height,
+                       COALESCE(SUM(r.requests), 0) AS requests, COALESCE(SUM(r.filled), 0) AS filled
+                FROM ad_slots s
+                LEFT JOIN slot_requests_daily r ON r.slot_id = s.id AND r.day BETWEEN ? AND ?
+                WHERE s.publisher_id = ?
+                GROUP BY s.id, s.name, s.width, s.height
+                ORDER BY s.id
+                """;
+        return jdbcTemplate.query(sql, (rs, rowNum) -> new SlotFill(
+                rs.getLong("id"), rs.getString("name"), rs.getInt("width"), rs.getInt("height"),
+                rs.getLong("requests"), rs.getLong("filled")
+        ), Date.valueOf(from), Date.valueOf(to), publisherId);
+    }
+
+    /**
+     * Each advertiser's delivery on one publisher's slots: a marketplace's revenue by advertiser.
+     * Includes self-serve advertisers that won its slots, since that's revenue too. Clicks with no
+     * slot (pre-V6) can't be placed on a site, so they're left out here.
+     */
+    public List<AdvertiserDelivery> byAdvertiserOnPublisher(Long publisherId, LocalDate from, LocalDate to) {
+        String sql = """
+                WITH imp AS (
+                    SELECT camp.advertiser_id, COUNT(*) AS impressions
+                    FROM impressions i
+                    JOIN ad_slots slot ON slot.id = i.slot_id AND slot.publisher_id = ?
+                    JOIN campaigns camp ON camp.id = i.campaign_id
+                    WHERE i.served_at >= ?::date AND i.served_at < ?::date + 1
+                    GROUP BY camp.advertiser_id
+                ), clk AS (
+                    SELECT camp.advertiser_id, COUNT(*) AS clicks, SUM(k.cost_micros) AS spend_micros
+                    FROM clicks k
+                    JOIN ad_slots slot ON slot.id = k.slot_id AND slot.publisher_id = ?
+                    JOIN campaigns camp ON camp.id = k.campaign_id
+                    WHERE k.clicked_at >= ?::date AND k.clicked_at < ?::date + 1
+                    GROUP BY camp.advertiser_id
+                )
+                SELECT adv.id, adv.name, adv.marketplace_id,
+                       COALESCE(imp.impressions, 0) AS impressions,
+                       COALESCE(clk.clicks, 0) AS clicks,
+                       COALESCE(clk.spend_micros, 0) AS spend_micros
+                FROM imp FULL OUTER JOIN clk ON clk.advertiser_id = imp.advertiser_id
+                JOIN advertisers adv ON adv.id = COALESCE(imp.advertiser_id, clk.advertiser_id)
+                ORDER BY spend_micros DESC, impressions DESC
+                """;
+        Date fromDate = Date.valueOf(from);
+        Date toDate = Date.valueOf(to);
+        return jdbcTemplate.query(sql, (rs, rowNum) -> new AdvertiserDelivery(
+                rs.getLong("id"),
+                rs.getString("name"),
+                // Self-serve advertisers have no marketplace: the admin can't act as them.
+                publisherId.equals(rs.getObject("marketplace_id", Long.class)),
+                rs.getLong("impressions"),
+                rs.getLong("clicks"),
+                rs.getLong("spend_micros")
+        ), publisherId, fromDate, toDate, publisherId, fromDate, toDate);
     }
 
     /** advertiserId null means platform-wide (ADMIN); otherwise scoped to that advertiser's campaigns. */

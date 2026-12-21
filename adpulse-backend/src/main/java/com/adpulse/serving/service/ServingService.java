@@ -32,14 +32,17 @@ public class ServingService {
     private final AdvertiserRepository advertiserRepository;
     private final ServingRepository servingRepository;
     private final TrackingTokenService trackingTokenService;
+    private final ServeRequestCounter requestCounter;
 
     public ServingService(
             AdSlotRepository adSlotRepository,
             PublisherRepository publisherRepository,
             AdvertiserRepository advertiserRepository,
             ServingRepository servingRepository,
-            TrackingTokenService trackingTokenService
+            TrackingTokenService trackingTokenService,
+            ServeRequestCounter requestCounter
     ) {
+        this.requestCounter = requestCounter;
         this.adSlotRepository = adSlotRepository;
         this.publisherRepository = publisherRepository;
         this.advertiserRepository = advertiserRepository;
@@ -82,7 +85,7 @@ public class ServingService {
 
         ServeContext context = new ServeContext(city, device, LocalTime.now().getHour());
 
-        return servingRepository.findCandidates(slot.getWidth(), slot.getHeight(), publisher.getId(), onlyAdvertiserId, Instant.now())
+        Optional<ServeResponse> result = servingRepository.findCandidates(slot.getWidth(), slot.getHeight(), publisher.getId(), onlyAdvertiserId, Instant.now())
                 .stream()
                 .filter(candidate -> !excludeCreativeIds.contains(candidate.creativeId()))
                 .filter(candidate -> TargetingEvaluator.matchesAll(candidate.targeting(), context))
@@ -90,6 +93,9 @@ public class ServingService {
                 // there's no CTR model yet to predict with.
                 .max(Comparator.comparingLong(Candidate::bidMicros))
                 .map(winner -> toResponse(winner, slot.getId()));
+        // Counted only after the key checks above: a request with a bad key isn't real demand.
+        requestCounter.record(slot.getId(), result.isPresent());
+        return result;
     }
 
     private ServeResponse toResponse(Candidate candidate, Long slotId) {

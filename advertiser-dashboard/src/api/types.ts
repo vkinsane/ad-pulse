@@ -135,6 +135,33 @@ export interface PlacementMetric {
   ctrPercent: number
 }
 
+/** One advertiser's delivery on a marketplace's slots. ownAdvertiser false = a self-serve buyer. */
+export interface AdvertiserDelivery {
+  advertiserId: number
+  name: string
+  ownAdvertiser: boolean
+  impressions: number
+  clicks: number
+  spendMicros: number
+}
+
+/** Valid /serve requests for a slot and how many came back with an ad. */
+export interface SlotFill {
+  slotId: number
+  slotName: string
+  width: number
+  height: number
+  requests: number
+  filled: number
+}
+
+export interface MarketplaceReport {
+  slots: PlacementMetric[]
+  advertisers: AdvertiserDelivery[]
+  /** Every slot of the marketplace, including ones never asked for an ad. */
+  fill: SlotFill[]
+}
+
 export interface CreativeMetric {
   creativeId: number
   headline: string

@@ -16,6 +16,8 @@ const NAV: { to: string; label: string; icon: ComponentType<{ className?: string
   { to: '/campaigns', label: 'Campaigns', icon: Megaphone },
   { to: '/sdk', label: 'SDK & keys', icon: Code2 },
 ]
+// Marketplace admins only: the marketplace-wide report.
+const ADMIN_NAV: typeof NAV = [{ to: '/marketplace', label: 'Marketplace', icon: Store }]
 
 function navClass({ isActive }: { isActive: boolean }) {
   return cn(
@@ -39,7 +41,9 @@ export function Layout() {
   }
   const { pathname } = useLocation()
   // A marketplace with no advertisers yet can still install the SDK, but has nothing else to show.
-  const needsAdvertiser = isMarketplaceAdmin && !advertiser && pathname !== '/sdk'
+  // These two pages are about the marketplace itself, so they work with no advertiser picked.
+  const needsAdvertiser = isMarketplaceAdmin && !advertiser && pathname !== '/sdk' && pathname !== '/marketplace'
+  const nav = isMarketplaceAdmin ? [...NAV, ...ADMIN_NAV] : NAV
 
   return (
     <div className="flex min-h-svh">
@@ -58,8 +62,8 @@ export function Layout() {
         </div>
         {session?.marketplace && (
           <Link
-            to="/sdk"
-            title="Install the SDK on this marketplace"
+            to="/marketplace"
+            title="Marketplace report"
             className="mx-3 mt-4 flex items-center gap-2.5 rounded-lg border bg-card px-3 py-2.5 transition-colors hover:border-foreground/30 hover:bg-secondary"
           >
             <Store aria-hidden="true" className="size-4 text-muted-foreground" />
@@ -70,7 +74,7 @@ export function Layout() {
           </Link>
         )}
         <nav aria-label="Main navigation" className="flex flex-col gap-1 p-3">
-          {NAV.map(({ to, label, icon: Icon, end }) => (
+          {nav.map(({ to, label, icon: Icon, end }) => (
             <NavLink key={to} to={to} end={end} className={navClass}>
               <Icon aria-hidden="true" />
               {label}
@@ -112,7 +116,7 @@ export function Layout() {
             </div>
           </div>
           <nav aria-label="Main navigation" className="flex gap-1 overflow-x-auto px-4 pb-2 md:hidden">
-            {NAV.map(({ to, label, icon: Icon, end }) => (
+            {nav.map(({ to, label, icon: Icon, end }) => (
               <NavLink key={to} to={to} end={end} className={navClass}>
                 <Icon aria-hidden="true" />
                 {label}

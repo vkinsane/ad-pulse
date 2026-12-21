@@ -5,6 +5,7 @@ import com.adpulse.campaign.service.CampaignService;
 import com.adpulse.reporting.domain.CreativeMetric;
 import com.adpulse.reporting.domain.DailyMetric;
 import com.adpulse.reporting.domain.OverviewMetric;
+import com.adpulse.reporting.domain.MarketplaceReport;
 import com.adpulse.reporting.domain.PlacementMetric;
 import com.adpulse.reporting.repo.ReportingRepository;
 import org.springframework.stereotype.Service;
@@ -43,9 +44,22 @@ public class ReportingService {
     public List<PlacementMetric> byPlacement(AuthenticatedUser principal, Long campaignId, LocalDate from, LocalDate to) {
         if (campaignId != null) {
             campaignService.get(principal, campaignId);
-            return reportingRepository.byPlacement(null, campaignId, from, to);
+            return reportingRepository.byPlacement(null, campaignId, null, from, to);
         }
-        return reportingRepository.byPlacement(principal.advertiserScope(), null, from, to);
+        return reportingRepository.byPlacement(principal.advertiserScope(), null, null, from, to);
+    }
+
+    /**
+     * Marketplace admins only (enforced by the controller). Scoped by the token's publisherId, never
+     * by act-as: this is the marketplace's own view, whichever advertiser is currently selected.
+     */
+    public MarketplaceReport marketplace(AuthenticatedUser principal, LocalDate from, LocalDate to) {
+        Long publisherId = principal.publisherId();
+        return new MarketplaceReport(
+                reportingRepository.byPlacement(null, null, publisherId, from, to),
+                reportingRepository.byAdvertiserOnPublisher(publisherId, from, to),
+                reportingRepository.fillBySlot(publisherId, from, to)
+        );
     }
 
     public OverviewMetric overview(AuthenticatedUser principal) {

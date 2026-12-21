@@ -1,4 +1,4 @@
-import type { PlacementMetric } from '../api/types'
+import type { PlacementMetric, SlotFill } from '../api/types'
 
 export interface PlacementRow extends PlacementMetric {
   /** Percent of all impressions in the table, for the share bar. */
@@ -25,4 +25,21 @@ export function placementRows(metrics: PlacementMetric[]): PlacementRow[] {
 export function placementLabel(m: PlacementMetric): { name: string; detail: string } {
   if (m.slotId == null) return { name: 'Earlier clicks', detail: 'Recorded before clicks were tracked per slot' }
   return { name: m.slotName ?? `Slot ${m.slotId}`, detail: `${m.width}×${m.height}${m.siteName ? ` · ${m.siteName}` : ''}` }
+}
+
+/** Percent of requests that got an ad, or null when there were no requests to judge by. */
+export function fillRate(requests: number, filled: number): number | null {
+  return requests === 0 ? null : Math.round((filled / requests) * 1000) / 10
+}
+
+/**
+ * Adds slots that had requests but no impressions: a slot nobody fills is exactly what a fill
+ * report should surface, and it would otherwise be missing from a delivery-only table.
+ */
+export function withUnfilledSlots(metrics: PlacementMetric[], fill: SlotFill[], siteName: string | null): PlacementMetric[] {
+  const shown = new Set(metrics.map((m) => m.slotId))
+  const missing = fill
+    .filter((f) => f.requests > 0 && !shown.has(f.slotId))
+    .map((f) => ({ slotId: f.slotId, slotName: f.slotName, width: f.width, height: f.height, siteName, impressions: 0, clicks: 0, spendMicros: 0, ctrPercent: 0 }))
+  return [...metrics, ...missing]
 }

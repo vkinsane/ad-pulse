@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlacementMetric } from '../api/types'
-import { placementLabel, placementRows } from './placements'
+import { fillRate, placementLabel, placementRows, withUnfilledSlots } from './placements'
 
 const slot = (slotId: number | null, impressions: number, ctrPercent: number): PlacementMetric => ({
   slotId,
@@ -41,5 +41,24 @@ describe('placementLabel', () => {
   it('describes a slot by size and site, and explains the unattributed row', () => {
     expect(placementLabel(slot(3, 1, 0))).toEqual({ name: 'slot-3', detail: '300×250 · The Daily Pulse' })
     expect(placementLabel(slot(null, 0, 0)).name).toBe('Earlier clicks')
+  })
+})
+
+describe('fill rate', () => {
+  it('is the share of requests that got an ad, and unknown with no requests', () => {
+    expect(fillRate(8, 6)).toBe(75)
+    expect(fillRate(3, 2)).toBe(66.7)
+    expect(fillRate(0, 0)).toBeNull()
+  })
+
+  it('adds slots that were asked for ads but never filled', () => {
+    const fill = [
+      { slotId: 2, slotName: 'banner', width: 728, height: 90, requests: 10, filled: 9 },
+      { slotId: 4, slotName: 'in-feed', width: 300, height: 250, requests: 5, filled: 0 },
+      { slotId: 5, slotName: 'unused', width: 300, height: 250, requests: 0, filled: 0 },
+    ]
+    const merged = withUnfilledSlots([slot(2, 9, 1)], fill, 'The Daily Pulse')
+    expect(merged.map((m) => m.slotId)).toEqual([2, 4])
+    expect(merged[1]).toMatchObject({ slotName: 'in-feed', impressions: 0, siteName: 'The Daily Pulse' })
   })
 })

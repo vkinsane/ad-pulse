@@ -7,7 +7,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @RestController
 public class ServeController {
@@ -36,7 +38,10 @@ public class ServeController {
             // doesn't repeat the first one's winner.
             @RequestParam(value = "exclude", required = false) List<Long> exclude
     ) {
-        return servingService.serve(slotId, publishableKey, advertiserKey, city, device, exclude == null ? Set.of() : Set.copyOf(exclude))
+        // Spring turns empty elements ("1,,2", a trailing comma, a bare "exclude=") into nulls, and
+        // Set.copyOf throws on null: drop them so a sloppy publisher page gets an ad, not a 500.
+        Set<Long> skip = exclude == null ? Set.of() : exclude.stream().filter(Objects::nonNull).collect(Collectors.toUnmodifiableSet());
+        return servingService.serve(slotId, publishableKey, advertiserKey, city, device, skip)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }

@@ -10,6 +10,7 @@ const CampaignsListPage = lazy(() => import('./pages/CampaignsListPage').then((m
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })))
 const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })))
 const RegisterPage = lazy(() => import('./pages/RegisterPage').then((m) => ({ default: m.RegisterPage })))
+const MarketplacePage = lazy(() => import('./pages/MarketplacePage').then((m) => ({ default: m.MarketplacePage })))
 const SdkPage = lazy(() => import('./pages/SdkPage').then((m) => ({ default: m.SdkPage })))
 
 function App() {
@@ -30,6 +31,7 @@ function App() {
             <Route path="/campaigns/:id" element={<CampaignDetailPage />} />
             <Route path="/campaigns/:id/edit" element={<CampaignFormPage />} />
             <Route path="/sdk" element={<SdkPage />} />
+            <Route path="/marketplace" element={<MarketplacePage />} />
           </Route>
         </Route>
 

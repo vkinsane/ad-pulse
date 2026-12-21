@@ -1,5 +1,5 @@
 import { apiFetch } from './client'
-import type { CreativeMetric, DailyMetric, PlacementMetric } from './types'
+import type { CreativeMetric, DailyMetric, MarketplaceReport, PlacementMetric } from './types'
 
 export function dailySeries(campaignId: number, from: string, to: string): Promise<DailyMetric[]> {
   return apiFetch(`/api/v1/reports/campaigns/${campaignId}?from=${from}&to=${to}`, { auth: true })
@@ -13,6 +13,11 @@ export function creativeMetrics(campaignId: number): Promise<CreativeMetric[]> {
 export function placements(from: string, to: string, campaignId?: number): Promise<PlacementMetric[]> {
   const campaign = campaignId == null ? '' : `&campaignId=${campaignId}`
   return apiFetch(`/api/v1/reports/placements?from=${from}&to=${to}${campaign}`, { auth: true })
+}
+
+/** Marketplace admins: every advertiser's delivery on the marketplace's own slots. */
+export function marketplaceReport(from: string, to: string): Promise<MarketplaceReport> {
+  return apiFetch(`/api/v1/reports/marketplace?from=${from}&to=${to}`, { auth: true })
 }
 
 export function overviewDaily(from: string, to: string): Promise<DailyMetric[]> {

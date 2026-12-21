@@ -480,8 +480,14 @@ Driven by TODOS.md ("keep roasting the site and make it simpler"). Each round wa
   - **Seed:** history clicks now pick a slot the same way their impressions do.
   - **Local DB:** the ~49k existing synthetic clicks were attributed by the seed's own rule (728×90 → slot 2, 300×250 → slot 3) with a one-off SQL, at the user's choice.
   - **Dashboard:** `PlacementsSection` (share bar, Best CTR among slots with ≥100 impressions) on the Dashboard and Campaign detail.
+- **Marketplace report (`/marketplace`):**
+  - **Shows:** revenue, impressions, clicks and CTR for the last 14 days, a per-slot table (`PlacementTable`, now split out of `PlacementsSection`), and revenue by advertiser with "Act as" for the marketplace's own advertisers.
+  - **Backend:** `byPlacement` gained a `publisherId` filter; `byAdvertiserOnPublisher` is new.
+  - **Fill rate (V7 `slot_requests_daily`):** `ServeRequestCounter` keeps LongAdders per slot and day and flushes one batched `ON CONFLICT` upsert every 5 s, plus one on shutdown. Requests with a bad key aren't counted. A crash can lose up to 5 s of counts, which is acceptable for a ratio but would not be for money. The Marketplace page shows a Fill rate tile and column, and lists slots that were requested but never filled.
+  - **Bug found while verifying:** `/serve?exclude=1,,2` (or a trailing comma, or an empty value) returned a 500, because Spring binds the empty items as nulls and `Set.copyOf` throws on null. Nulls are now dropped; covered by a test.
+  - **Gotcha:** "Unresolved compilation problems" in surefire means the IDE's Eclipse compiler wrote into `target/` mid-build. Run `./mvnw clean test`.
 - **Gotcha:** `./mvnw -q compile` once reported success while `SecurityConfig` still called the old filter constructor, because the incremental build didn't recompile it. Use `clean compile` after changing a constructor.
-- **Tests:** backend 24 (7 new), dashboard 52 (16 new).
+- **Tests:** backend 26 (9 new), dashboard 54 (18 new).
 
 ## Reference
 

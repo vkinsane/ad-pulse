@@ -11,6 +11,7 @@ import com.adpulse.publisher.domain.AdSlot;
 import com.adpulse.publisher.domain.Publisher;
 import com.adpulse.publisher.repo.AdSlotRepository;
 import com.adpulse.publisher.repo.PublisherRepository;
+import com.adpulse.serving.service.ServeRequestCounter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -66,6 +67,9 @@ class MarketplaceAdminIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private ServeRequestCounter serveRequestCounter;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -378,6 +382,16 @@ class MarketplaceAdminIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         long secondId = objectMapper.readTree(second).get("creativeId").asLong();
 
+        // Sloppy lists from a publisher page (trailing comma, empty items, empty value) still serve.
+        for (String sloppy : new String[]{firstId + ",", "," + firstId + ",,", ""}) {
+            mockMvc.perform(get("/serve")
+                            .param("slot", String.valueOf(oddSlot.getId()))
+                            .param("key", marketplace.getPublishableKey())
+                            .param("advertiser", ownAdvertiser.getSdkKey())
+                            .param("exclude", sloppy))
+                    .andExpect(status().isOk());
+        }
+
         // Everything excluded: nothing left to show, so the slot stays empty rather than repeating.
         mockMvc.perform(get("/serve")
                         .param("slot", String.valueOf(oddSlot.getId()))
@@ -429,6 +443,111 @@ class MarketplaceAdminIntegrationTest {
                         .param("campaignId", String.valueOf(foreignCampaign))
                         .param("from", today).param("to", today))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void marketplaceReportCoversEveryAdvertiserOnItsOwnSlotsOnly() throws Exception {
+        AdSlot ownSlot = adSlotRepository.save(new AdSlot(marketplace.getId(), "mp-slot", 333, 111));
+        Publisher elsewhere = publisherRepository.save(new Publisher("Elsewhere " + System.nanoTime(), "elsewhere.example"));
+        AdSlot otherSiteSlot = adSlotRepository.save(new AdSlot(elsewhere.getId(), "other-site", 333, 111));
+        Advertiser selfServe = advertiserRepository.save(new Advertiser("Self Serve Buyer", AdvertiserStatus.ACTIVE));
+        insertActiveCampaign(ownAdvertiser, 1_000_000, "own on mp");
+        insertActiveCampaign(selfServe, 2_000_000, "self-serve on mp");
+
+        recordDelivery(ownAdvertiser, ownSlot, 3, 1, 1_000_000);
+        recordDelivery(selfServe, ownSlot, 2, 2, 2_000_000);
+        // The self-serve advertiser also ran elsewhere: not this marketplace's revenue.
+        recordDelivery(selfServe, otherSiteSlot, 50, 10, 2_000_000);
+
+        String today = java.time.LocalDate.now().toString();
+        mockMvc.perform(get("/api/v1/reports/marketplace")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("from", today).param("to", today))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.slots.length()").value(1))
+                .andExpect(jsonPath("$.slots[0].slotName").value("mp-slot"))
+                .andExpect(jsonPath("$.slots[0].impressions").value(5))
+                .andExpect(jsonPath("$.slots[0].clicks").value(3))
+                .andExpect(jsonPath("$.slots[0].spendMicros").value(5_000_000))
+                // Highest revenue first; only the marketplace's own advertiser can be acted as.
+                .andExpect(jsonPath("$.advertisers.length()").value(2))
+                .andExpect(jsonPath("$.advertisers[0].name").value("Self Serve Buyer"))
+                .andExpect(jsonPath("$.advertisers[0].spendMicros").value(4_000_000))
+                .andExpect(jsonPath("$.advertisers[0].ownAdvertiser").value(false))
+                .andExpect(jsonPath("$.advertisers[1].name").value("Own Brand"))
+                .andExpect(jsonPath("$.advertisers[1].ownAdvertiser").value(true));
+
+        String registerJson = mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"peek-%d@example.com","password":"a-strong-password","advertiserName":"Peek"}
+                                """.formatted(System.nanoTime())))
+                .andReturn().getResponse().getContentAsString();
+        mockMvc.perform(get("/api/v1/reports/marketplace")
+                        .header("Authorization", "Bearer " + objectMapper.readTree(registerJson).get("accessToken").asText())
+                        .param("from", today).param("to", today))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void fillRateCountsEveryValidRequestFilledOrNot() throws Exception {
+        AdSlot slotUnderTest = adSlotRepository.save(new AdSlot(marketplace.getId(), "fill-slot", 333, 111));
+        insertActiveCampaign(ownAdvertiser, 1_000_000, "fills");
+        Long creativeId = jdbcTemplate.queryForObject("""
+                SELECT cre.id FROM creatives cre JOIN campaigns camp ON camp.id = cre.campaign_id
+                WHERE camp.advertiser_id = ? AND camp.name = 'fills'
+                """, Long.class, ownAdvertiser.getId());
+        var pinned = get("/serve")
+                .param("slot", String.valueOf(slotUnderTest.getId()))
+                .param("key", marketplace.getPublishableKey())
+                .param("advertiser", ownAdvertiser.getSdkKey());
+
+        mockMvc.perform(pinned).andExpect(status().isOk());
+        mockMvc.perform(pinned).andExpect(status().isOk());
+        // Nothing left once its only creative is excluded: a real request that went unfilled.
+        mockMvc.perform(get("/serve")
+                        .param("slot", String.valueOf(slotUnderTest.getId()))
+                        .param("key", marketplace.getPublishableKey())
+                        .param("advertiser", ownAdvertiser.getSdkKey())
+                        .param("exclude", String.valueOf(creativeId)))
+                .andExpect(status().isNoContent());
+        // A wrong key isn't demand at all, so it isn't counted.
+        mockMvc.perform(get("/serve").param("slot", String.valueOf(slotUnderTest.getId())).param("key", "pk_wrong"))
+                .andExpect(status().isForbidden());
+        serveRequestCounter.flush();
+
+        String today = java.time.LocalDate.now().toString();
+        String json = mockMvc.perform(get("/api/v1/reports/marketplace")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("from", today).param("to", today))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        var fill = objectMapper.readTree(json).get("fill");
+        var row = java.util.stream.StreamSupport.stream(fill.spliterator(), false)
+                .filter(n -> n.get("slotId").asLong() == slotUnderTest.getId())
+                .findFirst().orElseThrow();
+        assertThat(row.get("requests").asLong()).isEqualTo(3);
+        assertThat(row.get("filled").asLong()).isEqualTo(2);
+        // Every slot of the marketplace is listed, even one never asked for an ad.
+        assertThat(fill.size()).isEqualTo(adSlotRepository.findAllByPublisherId(marketplace.getId()).size());
+    }
+
+    /** Writes delivery rows directly: serving can't put a self-serve advertiser on a chosen slot on demand. */
+    private void recordDelivery(Advertiser advertiser, AdSlot slot, int impressions, int clicks, long costMicros) {
+        jdbcTemplate.update("""
+                INSERT INTO impressions (request_id, campaign_id, creative_id, slot_id, served_at)
+                SELECT gen_random_uuid(), cre.campaign_id, cre.id, ?, now()
+                FROM creatives cre JOIN campaigns camp ON camp.id = cre.campaign_id
+                CROSS JOIN generate_series(1, ?)
+                WHERE camp.advertiser_id = ?
+                """, slot.getId(), impressions, advertiser.getId());
+        jdbcTemplate.update("""
+                INSERT INTO clicks (request_id, campaign_id, creative_id, slot_id, clicked_at, cost_micros)
+                SELECT gen_random_uuid(), cre.campaign_id, cre.id, ?, now(), ?
+                FROM creatives cre JOIN campaigns camp ON camp.id = cre.campaign_id
+                CROSS JOIN generate_series(1, ?)
+                WHERE camp.advertiser_id = ?
+                """, slot.getId(), costMicros, clicks, advertiser.getId());
     }
 
     private void serveAndTrack(AdSlot slot, boolean click) throws Exception {
